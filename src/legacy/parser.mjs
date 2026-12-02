@@ -14,6 +14,13 @@ const OPERATORS = Object.freeze({ GT: '>', GE: '>=', LT: '<', LE: '<=', EQ: '=='
 const COND_SYMBOLS = new Set(['Y', 'N', '-']);
 const ACTION_SYMBOLS = new Set(['X', '.']);
 
+// Hard cap on source size, so a hostile or runaway table cannot exhaust memory.
+export const MAX_TABLE_CHARS = 256 * 1024;
+// Names that could reach an object key and pollute a prototype. Rejected everywhere a
+// table-controlled name is accepted, even though lookups already use Map/Set.
+const FORBIDDEN_NAMES = new Set(['__proto__', 'prototype', 'constructor']);
+const isForbiddenName = (name) => FORBIDDEN_NAMES.has(String(name).toLowerCase());
+
 export function kebabToCamel(name) {
   return name.toLowerCase().replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
 }
@@ -31,6 +38,9 @@ function splitRow(content, lineNo) {
 
 export function parseTable(text, options = {}) {
   if (typeof text !== 'string') fail('BAD_SOURCE', 'parseTable expects a string');
+  if (text.length > MAX_TABLE_CHARS) {
+    fail('TOO_LARGE', `table source exceeds ${MAX_TABLE_CHARS} characters`);
+  }
   const fields = new Set(options.fields ?? DEFAULT_FIELDS);
   const lines = text.split(/\r?\n/).map((raw, i) => ({ raw, no: i + 1 }))
     .filter((l) => l.raw.trim() !== '' && !l.raw.trim().startsWith('*'));
@@ -138,6 +148,7 @@ export function parseTable(text, options = {}) {
     const [id, aname, ...extra] = row.stub;
     if (!id || !/^A[0-9]+$/.test(id)) fail('BAD_ACTION_ID', `bad action id "${id ?? ''}"`, row.no);
     if (!aname || extra.length) fail('BAD_ACTION', `action ${id} must have exactly one name`, row.no);
+    if (isForbiddenName(aname)) fail('FORBIDDEN_NAME', `action ${id}: "${aname}" is a reserved name`, row.no);
     if (seenAct.has(id) || seenActName.has(aname)) fail('DUPLICATE_ACTION', `duplicate action ${id} ${aname}`, row.no);
     seenAct.add(id); seenActName.add(aname);
     if (row.entries.length !== ruleIds.length) {
@@ -189,6 +200,7 @@ function operand(token, fields, computedNames, where, line) {
   }
   if (!/^[A-Z][A-Z0-9-]*$/.test(token)) fail('UNKNOWN_CONDITION', `${where}: bad operand "${token}"`, line);
   const n = kebabToCamel(token);
+  if (isForbiddenName(n)) fail('FORBIDDEN_NAME', `${where}: "${token}" is a reserved name`, line);
   if (computedNames.has(n)) return Object.freeze({ kind: 'computed', name: n });
   if (fields.has(n)) return Object.freeze({ kind: 'field', name: n });
   return fail('UNKNOWN_CONDITION', `${where}: unknown operand ${token}`, line);
@@ -198,6 +210,7 @@ function parseCompute(t, no, fields, previous) {
   const m = /^COMPUTE\s+([A-Z][A-Z0-9-]*)\s*=\s*(\S+)\s+([+-])\s+(\S+)$/.exec(t);
   if (!m) fail('BAD_COMPUTE', 'COMPUTE must be "COMPUTE NAME = A + B" or "A - B"', no);
   const cname = kebabToCamel(m[1]);
+  if (isForbiddenName(cname)) fail('FORBIDDEN_NAME', `COMPUTE ${m[1]} is a reserved name`, no);
   if (fields.has(cname) || previous.some((c) => c.name === cname)) {
     fail('DUPLICATE_COMPUTE', `compute name ${m[1]} already defined`, no);
   }

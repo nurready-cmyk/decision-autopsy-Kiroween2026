@@ -144,5 +144,5 @@ function invalidTable(suite) {
           h('td', {}, h('code', {}, k.code)),
           h('td', {}, outcome(k.legacy)),
           h('td', {}, outcome(k.modern)),
-          h('td', {}, k.pass ? statusPill('PASS', 'PASS · rejected as expected') : statusPill('FAIL'))))))));
+          h('td', {}, k.pass ? statusPill('PASS') : statusPill('FAIL'))))))));
 }

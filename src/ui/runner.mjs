@@ -4,6 +4,11 @@ import { runLegacy } from '../legacy/engine.mjs';
 import { runModern } from '../modern/engine.mjs';
 import { compareResults } from '../compare.mjs';
 import { InputError } from '../input.mjs';
+import { formatCents } from './format.mjs';
+
+// Money values in the business-facing explanation are shown in dollars (e.g. "$107,000.00"),
+// consistent with the Evidence screen. The structured differences stay in raw cents.
+const moneyExplanation = (v) => (typeof v === 'number' && Number.isSafeInteger(v) ? formatCents(v) : v);
 
 export function analyze(table, input) {
   const legacy = runLegacy(table, input);
@@ -12,7 +17,7 @@ export function analyze(table, input) {
     input,
     legacy,
     modern,
-    comparison: compareResults(legacy, modern),
+    comparison: compareResults(legacy, modern, { formatValue: moneyExplanation }),
     runAt: new Date().toISOString(),
   });
 }
