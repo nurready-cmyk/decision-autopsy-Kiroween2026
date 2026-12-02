@@ -69,6 +69,3 @@ function boot() {
 }
 
 boot();
-
-// Exposed for debugging in the browser console only; the UI never reads it.
-globalThis.decisionAutopsy = { store };

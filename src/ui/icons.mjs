@@ -32,6 +32,7 @@ const ICONS = {
   dotFilled: [c(12, 12, 5, true)],
   dotEmpty: [c(12, 12, 5)],
   notEqual: [p('M5 9.5h14M5 14.5h14'), p('M15 5L9 19')],
+  minusCircle: [c(12, 12, 9), p('M8 12h8')],
   shield: [p('M12 3l7.5 3v5.5c0 4.6-3.2 8.4-7.5 9.5-4.3-1.1-7.5-4.9-7.5-9.5V6z'), p('M8.8 12l2.2 2.2 4.2-4.4')],
 };
 

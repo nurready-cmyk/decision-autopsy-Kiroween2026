@@ -42,9 +42,25 @@ describes whatever the traces differ on rather than this specific bug.
 Business modules import only each other and standard JS. `src/node/load-table.mjs` is
 the single module using `node:fs`; the Stage 2 browser build replaces it with `fetch()`.
 
-## Stage 2 UI (planned, not built)
-Single-page app, four views over the shared cases: Analysis, Decision Table, Evidence
-(trace viewer), Test Lab (run cases, review, JSON export). Loads the table via `fetch()`.
+## Stage 2 UI (built)
+Single-page app, four hash-routed views over the shared cases: Analysis, Decision
+Table, Evidence (trace viewer), Test Lab (run cases, review, JSON export). Vanilla ES
+modules, no framework, all relative paths (runs under a GitHub Pages subpath).
+```
+index.html / styles.css        Shell + design system (navy sidebar, printed rule sheet).
+src/browser/load-table.mjs     Browser table loader: fetch() then parseTable (mirrors src/node).
+src/ui/store.mjs               Tiny pub/sub store; holds engine outputs, never derives decisions.
+src/ui/runner.mjs              Calls the real engines + compareResults for analysis and the suite.
+src/ui/actions.mjs             Only writer to the store; loads the table, runs analysis/suite.
+src/ui/report.mjs              JSON audit report (input, both traces, comparison, review, timestamp).
+src/ui/{dom,icons,format,components,storage}.mjs  View helpers; localStorage review persistence.
+src/ui/app.mjs                 Boot + hash router.
+src/ui/views/{analysis,decision-table,evidence,lab}.mjs
+```
+The UI never re-implements rules: every decision, trace, and comparison comes from the
+Stage 1 modules. Reviews live in `localStorage` and never alter results. Engine logic,
+`data/credit-hold.dtable`, and the tests are unchanged. `docs/screenshots/` holds one
+image per view.
 
 ## Stage 3 deployment (planned, not built)
 Static GitHub Pages deploy; MIT license.

@@ -89,7 +89,7 @@ function conditionCell(trace, id, mode) {
   if (mode === 'summary') return h('p', { class: 'cell-main' }, boolChip(c.result));
   return h('div', {},
     h('p', { class: 'cell-formula' }, h('code', {}, c.expression)),
-    h('p', { class: 'cell-sub' }, withValues(c.expression, c.actualValues), ' → ', boolChip(c.result)));
+    h('p', { class: 'cell-sub' }, withValues(c.expression, c.actualValues), ' ', icon('arrowRight', { size: 12 }), ' ', boolChip(c.result)));
 }
 
 const union = (...lists) => [...new Set(lists.flat())];

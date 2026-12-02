@@ -58,7 +58,7 @@ function latestRun(a) {
         h('span', { class: 'run-what' }, `${c.id} · ${humanizeExpression(c.expression)}?`),
         h('span', { class: 'run-values' }, withValues(c.expression, c.actualValues), ' ', boolChip(c.result))))),
     h('p', { class: 'run-result' }, icon('checkCircle', { size: 18 }),
-      h('span', {}, `Rule ${t.matchedRule} applied →`), decisionLabel(t.action)),
+      h('span', {}, `Rule ${t.matchedRule} applied`), icon('arrowRight', { size: 14 }), decisionLabel(t.action)),
     h('a', { class: 'text-link', href: '#/evidence' }, 'Compare with the modern engine', icon('arrowRight', { size: 14 })));
 }
 
