@@ -1,0 +1,430 @@
+// Analysis (home): suite metrics, scenario form, verdict, review + JSON audit report.
+import { CASES } from '../../cases.mjs';
+import { MONEY_FIELDS, InputError, normalizeInput, dollarsToCents } from '../../input.mjs';
+import { store, watch } from '../store.mjs';
+import { h, fill } from '../dom.mjs';
+import { icon } from '../icons.mjs';
+import { runAnalysis, markInputsDirty } from '../actions.mjs';
+import { REVIEW_STATUSES, loadReview, saveReview, loadLastInput } from '../storage.mjs';
+import { buildAuditReport, reportFileName, downloadJSON } from '../report.mjs';
+import {
+  formatCents, centsToInputText, fieldLabel, formatPercent, formatTime, decisionPhrase, humanizeExpression,
+} from '../format.mjs';
+import {
+  viewHeader, decisionLabel, notice, emptyState, loadingState, tableErrorState, boolChip,
+} from '../components.mjs';
+
+const GOLDEN = CASES.find((k) => k.id === 'GOLDEN').input;
+const FIELDS = ['transactionId', ...MONEY_FIELDS];
+const HINTS = {
+  transactionId: 'Any reference, e.g. an order or shipment number.',
+  creditLimit: 'Maximum credit agreed with the customer.',
+  outstandingBalance: 'Amount the customer already owes.',
+  shipmentValue: 'Value of the shipment waiting for release.',
+};
+
+function errorMessage(e) {
+  switch (e.code) {
+    case 'MISSING':
+    case 'BAD_ID':
+      return e.field === 'transactionId' ? 'Enter a transaction ID.' : `Enter the ${fieldLabel(e.field).toLowerCase()}.`;
+    case 'NON_NUMERIC': return 'Enter an amount in dollars, for example 15000 or 15,000.00.';
+    case 'NEGATIVE': return 'The amount cannot be negative.';
+    case 'NON_INTEGER': return 'Use at most two decimal places (whole cents).';
+    case 'TOO_LARGE': return 'This amount is too large to process safely.';
+    default: return e.message;
+  }
+}
+
+const sameInput = (a, b) => Boolean(a && b) && FIELDS.every((f) => a[f] === b[f]);
+
+export function mountAnalysis(section) {
+  section.append(viewHeader('analysis', 'Analysis',
+    'Run one transaction through the legacy and the modern engine and see whether they reach the same decision.'));
+
+  section.append(metricsBlock());
+
+  const form = scenarioForm();
+  const verdict = h('section', { class: 'card verdict', 'aria-labelledby': 'verdict-title' });
+  const review = h('section', { class: 'card review', 'aria-labelledby': 'review-title' });
+  section.append(h('div', { class: 'analysis-grid' }, form.el, h('div', { class: 'analysis-results' }, verdict, review)));
+
+  watch((s) => [s.tableStatus, s.analysis, s.inputsDirty], (s) => renderVerdict(verdict, s));
+  mountReview(review);
+
+  // Restore the last analysed scenario once the engines are ready (results are recomputed, never stored).
+  let restored = false;
+  watch((s) => [s.tableStatus], (s) => {
+    if (s.tableStatus !== 'ready' || restored) return;
+    restored = true;
+    const last = loadLastInput();
+    if (!last) return;
+    try {
+      const input = normalizeInput(last);
+      form.setValues(input);
+      runAnalysis(input);
+    } catch {
+      /* ignore a corrupt saved input; the golden scenario stays loaded */
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+function metricsBlock() {
+  const meta = h('p', { class: 'block-meta' });
+  const cards = h('div', { class: 'metrics' });
+  const block = h('section', { class: 'metrics-block', 'aria-labelledby': 'metrics-title' },
+    h('div', { class: 'block-head' },
+      h('div', {},
+        h('h3', { id: 'metrics-title' }, 'Demo test suite results'),
+        meta),
+      h('a', { class: 'text-link', href: '#/test-lab' }, 'Open Test Lab', icon('arrowRight', { size: 14 }))),
+    cards);
+
+  const card = (iconName, label, value, sub, tone) => h('div', { class: `metric ${tone ?? ''}` },
+    h('p', { class: 'metric-label' }, icon(iconName, { size: 16 }), h('span', {}, label)),
+    h('p', { class: 'metric-value' }, value),
+    h('p', { class: 'metric-sub' }, sub));
+
+  watch((s) => [s.tableStatus, s.suite], (s) => {
+    if (s.tableStatus === 'error') {
+      fill(meta, 'The suite could not run because the legacy decision table did not load.');
+      fill(cards, ...['Scenarios executed', 'Matching', 'Discrepancies', 'Parity rate'].map((l) => card('info', l, '—', 'Not available')));
+      return;
+    }
+    if (!s.suite) {
+      fill(meta, 'Running the demo scenarios with the real engines…');
+      fill(cards, ...['Scenarios executed', 'Matching', 'Discrepancies', 'Parity rate'].map((l) => card('clock', l, '—', 'Running…')));
+      return;
+    }
+    const t = s.suite.totals;
+    fill(meta, `${t.executed} scenarios from src/cases.mjs, run with the real engines ${s.suite.trigger === 'page-load' ? 'when this page loaded' : 'from the Test Lab'} at ${formatTime(s.suite.runAt)}.`);
+    fill(cards,
+      card('lab', 'Scenarios executed', String(t.executed), `${t.pass} of ${t.executed} behaved as specified`),
+      card('checkCircle', 'Matching', String(t.match), 'Both engines agree', 'is-match'),
+      card('alert', 'Discrepancies', String(t.discrepancy), 'Engines disagree', t.discrepancy ? 'is-discrepancy' : ''),
+      card('analysis', 'Parity rate', formatPercent(t.parityRate), `${t.match} of ${t.executed} scenarios match`));
+  });
+  return block;
+}
+
+// ---------------------------------------------------------------------------
+function scenarioForm() {
+  const inputs = {};
+  const errors = {};
+  const touched = new Set();
+  const badge = h('span', { class: 'badge' });
+  const formMessage = h('p', { class: 'form-message', 'aria-live': 'polite' });
+
+  const fieldEl = (name) => {
+    const id = `f-${name}`;
+    const money = name !== 'transactionId';
+    errors[name] = h('p', { class: 'field-error', id: `${id}-error`, hidden: true });
+    inputs[name] = h('input', {
+      id,
+      name,
+      class: 'input',
+      type: 'text',
+      autocomplete: 'off',
+      spellcheck: 'false',
+      inputmode: money ? 'decimal' : null,
+      'aria-describedby': `${id}-hint ${id}-error`,
+    });
+    const control = money
+      ? h('div', { class: 'input-group' }, h('span', { class: 'input-prefix', 'aria-hidden': 'true' }, '$'), inputs[name])
+      : inputs[name];
+    return h('div', { class: 'field' },
+      h('label', { class: 'field-label', for: id }, fieldLabel(name), money ? h('span', { class: 'field-unit' }, 'USD') : null),
+      control,
+      h('p', { class: 'field-hint', id: `${id}-hint` }, HINTS[name]),
+      errors[name]);
+  };
+
+  const runBtn = h('button', { type: 'submit', class: 'btn btn-primary' }, icon('play'), h('span', {}, 'Run Decision Analysis'));
+  const resetBtn = h('button', { type: 'button', class: 'btn btn-secondary' }, icon('reset'), h('span', {}, 'Reset to golden scenario'));
+
+  const el = h('form', { class: 'card scenario', novalidate: true, 'aria-labelledby': 'form-title' },
+    h('div', { class: 'card-head' },
+      h('h3', { id: 'form-title' }, 'Scenario input'),
+      badge),
+    h('p', { class: 'card-lede' }, 'Enter amounts in dollars. They are converted to exact integer cents before either engine runs.'),
+    ...FIELDS.map(fieldEl),
+    formMessage,
+    h('div', { class: 'form-actions' }, runBtn, resetBtn));
+
+  // Parse with the shared input module: dollarsToCents per amount, normalizeInput for the whole record.
+  function read() {
+    const found = new Map();
+    const candidate = { transactionId: inputs.transactionId.value.trim() };
+    for (const f of MONEY_FIELDS) {
+      try {
+        candidate[f] = dollarsToCents(inputs[f].value, f);
+      } catch (e) {
+        if (!(e instanceof InputError)) throw e;
+        found.set(f, e);
+      }
+    }
+    let input = null;
+    try {
+      input = normalizeInput(candidate);
+    } catch (e) {
+      if (!(e instanceof InputError)) throw e;
+      if (e.field && !found.has(e.field)) found.set(e.field, e);
+    }
+    return { input: found.size ? null : input, errors: found };
+  }
+
+  function showError(name, err) {
+    const box = errors[name];
+    inputs[name].setAttribute('aria-invalid', err ? 'true' : 'false');
+    box.hidden = !err;
+    fill(box, err ? [icon('alert', { size: 14 }), h('span', {}, errorMessage(err))] : []);
+  }
+
+  function refreshBadge() {
+    const { input } = read();
+    const golden = sameInput(input, GOLDEN);
+    badge.className = `badge ${golden ? 'badge-demo' : 'badge-neutral'}`;
+    fill(badge, icon(golden ? 'info' : 'file', { size: 14 }), golden ? 'Demo data · GOLDEN scenario' : 'Custom scenario');
+    const { analysis } = store.get();
+    markInputsDirty(Boolean(analysis) && !sameInput(input, analysis.input));
+  }
+
+  function setValues(input) {
+    inputs.transactionId.value = input.transactionId;
+    for (const f of MONEY_FIELDS) inputs[f].value = centsToInputText(input[f]);
+    for (const f of FIELDS) showError(f, null);
+    touched.clear();
+    fill(formMessage);
+    refreshBadge();
+  }
+
+  for (const name of FIELDS) {
+    inputs[name].addEventListener('input', () => {
+      if (touched.has(name)) showError(name, read().errors.get(name));
+      refreshBadge();
+    });
+    inputs[name].addEventListener('blur', () => {
+      if (inputs[name].value.trim() === '' && !touched.has(name)) return;
+      touched.add(name);
+      showError(name, read().errors.get(name));
+    });
+  }
+
+  el.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const { input, errors: found } = read();
+    for (const f of FIELDS) {
+      touched.add(f);
+      showError(f, found.get(f));
+    }
+    if (!input) {
+      fill(formMessage, icon('alert', { size: 16 }),
+        h('span', {}, `Fix ${found.size === 1 ? 'the highlighted field' : `the ${found.size} highlighted fields`} to run the analysis.`));
+      formMessage.className = 'form-message is-error';
+      inputs[FIELDS.find((f) => found.has(f))].focus();
+      return;
+    }
+    const { tableStatus } = store.get();
+    if (tableStatus !== 'ready') {
+      formMessage.className = 'form-message is-error';
+      fill(formMessage, icon('alert', { size: 16 }), h('span', {},
+        tableStatus === 'loading' ? 'The legacy decision table is still loading. Try again in a moment.'
+          : 'The legacy decision table is unavailable, so the comparison cannot run.'));
+      return;
+    }
+    const a = runAnalysis(input);
+    formMessage.className = 'form-message is-success';
+    fill(formMessage, icon('checkCircle', { size: 16 }), h('span', {}, `Analysis complete at ${formatTime(a.runAt)}.`));
+  });
+
+  resetBtn.addEventListener('click', () => {
+    setValues(GOLDEN);
+    if (store.get().tableStatus === 'ready') {
+      const a = runAnalysis(normalizeInput(GOLDEN));
+      formMessage.className = 'form-message is-success';
+      fill(formMessage, icon('checkCircle', { size: 16 }), h('span', {}, `Golden scenario restored and analysed at ${formatTime(a.runAt)}.`));
+    }
+  });
+
+  setValues(GOLDEN);
+  return { el, setValues };
+}
+
+// ---------------------------------------------------------------------------
+function renderVerdict(root, s) {
+  if (s.tableStatus === 'loading') return fill(root, loadingState('Loading the legacy decision table…'));
+  if (s.tableStatus === 'error') return fill(root, tableErrorState(s.tableError));
+  if (!s.analysis) {
+    return fill(root,
+      h('h3', { id: 'verdict-title', class: 'sr-only' }, 'Verdict'),
+      emptyState({
+        iconName: 'analysis',
+        title: 'No analysis yet',
+        body: 'The golden demo scenario is loaded in the form. Run the analysis to compare the legacy and the modern engine.',
+      }));
+  }
+
+  const a = s.analysis;
+  const { status, differences, explanation } = a.comparison;
+  const match = status === 'MATCH';
+  const id = a.input.transactionId;
+  const lede = match
+    ? `Both systems would ${decisionPhrase(a.legacy.decision)} for transaction ${id}.${differences.length ? ' They still work differently inside, so other transactions may not match.' : ''}`
+    : `For transaction ${id}, the legacy system would ${decisionPhrase(a.legacy.decision)}, but the new system would ${decisionPhrase(a.modern.decision)}. Going live as-is changes this decision.`;
+
+  const engineCell = (label, result, ruleNote) => h('div', { class: 'verdict-cell' },
+    h('p', { class: 'eyebrow' }, label),
+    h('p', { class: 'verdict-decision' }, decisionLabel(result.decision, { size: 22 })),
+    h('p', { class: 'verdict-sub' }, ruleNote));
+
+  return fill(root,
+    h('div', { class: 'card-head' },
+      h('h3', { id: 'verdict-title' }, 'Verdict'),
+      h('p', { class: 'card-meta' }, icon('clock', { size: 14 }), `Transaction ${id} · analysed ${formatTime(a.runAt)}`)),
+    s.inputsDirty ? notice('warning', 'alert', h('p', {}, 'The form has changed since this analysis. Run the analysis again to update the verdict.')) : null,
+    h('div', { class: `verdict-strip ${match ? 'is-match' : 'is-discrepancy'}` },
+      engineCell('Legacy engine', a.legacy, `Rule ${a.legacy.trace.matchedRule} · decision table`),
+      engineCell('Modern engine', a.modern, `Rule ${a.modern.trace.matchedRule} · rules engine`),
+      h('div', { class: 'verdict-cell verdict-status' },
+        h('p', { class: 'eyebrow' }, 'Comparison'),
+        h('p', { class: 'verdict-status-text' }, icon(match ? 'checkCircle' : 'alert', { size: 22 }),
+          h('span', {}, match ? 'MATCH' : 'DISCREPANCY DETECTED')),
+        h('p', { class: 'verdict-sub' }, match ? 'Both engines agree' : 'The engines disagree'))),
+    h('p', { class: 'verdict-lede' }, lede),
+    h('div', { class: `explanation ${match ? '' : 'is-discrepancy'}` },
+      h('h4', {}, 'Explanation'),
+      h('p', { class: 'explanation-text' }, explanation),
+      h('p', { class: 'explanation-note' }, 'Generated by the comparison module from the traces both engines recorded while running. Amounts are in cents.')),
+    match && differences.length ? supportingDifferences(a) : null,
+    technicalDetails(a),
+    h('div', { class: 'verdict-links' },
+      h('a', { class: 'text-link', href: '#/evidence' }, 'Open the evidence', icon('arrowRight', { size: 14 })),
+      h('a', { class: 'text-link', href: '#/decision-table' }, `See rule ${a.legacy.trace.matchedRule} in the decision table`, icon('arrowRight', { size: 14 }))),
+    h('p', { class: 'sr-only', role: 'status' }, `Analysis complete: ${match ? 'match' : 'discrepancy detected'}.`));
+}
+
+function conditionText(a, id) {
+  const c = a.legacy.trace.conditions.find((x) => x.id === id) ?? a.modern.trace.conditions.find((x) => x.id === id);
+  return c ? humanizeExpression(c.expression) : id;
+}
+
+// One business-readable row per comparison difference (never recomputed, only formatted).
+export function describeDifference(d, a) {
+  const money = (v) => (typeof v === 'number' ? formatCents(v) : v);
+  switch (d.kind) {
+    case 'decision': return { what: 'Decision', legacy: d.legacy, modern: d.modern };
+    case 'field-read': return { what: `${fieldLabel(d.subject)} (input field)`, legacy: d.legacy, modern: d.modern };
+    case 'computed-value': return { what: `${fieldLabel(d.subject)} (calculated)`, legacy: money(d.legacy), modern: money(d.modern) };
+    case 'computed-presence': return { what: `${fieldLabel(d.subject)} (calculated)`, legacy: d.legacy, modern: d.modern };
+    case 'condition-outcome': return { what: `${d.subject}: ${conditionText(a, d.subject)}`, legacy: String(d.legacy).toUpperCase(), modern: String(d.modern).toUpperCase() };
+    case 'condition-presence': return { what: `${d.subject}: ${conditionText(a, d.subject)}`, legacy: d.legacy, modern: d.modern };
+    default: return { what: d.subject, legacy: String(d.legacy), modern: String(d.modern) };
+  }
+}
+
+function supportingDifferences(a) {
+  return h('div', { class: 'supporting' },
+    h('h4', {}, icon('info', { size: 16 }), h('span', {}, 'Supporting differences')),
+    h('p', { class: 'supporting-lede' }, 'These differences did not change the decision for this transaction. They show where the engines work differently.'),
+    h('table', { class: 'mini-table' },
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'What differs'), h('th', { scope: 'col' }, 'Legacy'), h('th', { scope: 'col' }, 'Modern'))),
+      h('tbody', {}, a.comparison.differences.map((d) => {
+        const r = describeDifference(d, a);
+        return h('tr', {}, h('th', { scope: 'row' }, r.what), h('td', {}, r.legacy), h('td', {}, r.modern));
+      }))));
+}
+
+function technicalDetails(a) {
+  const { differences } = a.comparison;
+  const raw = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
+  return h('details', { class: 'disclosure' },
+    h('summary', {}, icon('chevron', { size: 16, className: 'disclosure-chevron' }), h('span', {}, 'Technical explanation')),
+    h('div', { class: 'disclosure-body' },
+      h('dl', { class: 'kv' },
+        h('dt', {}, 'Status'), h('dd', {}, h('code', {}, a.comparison.status)),
+        h('dt', {}, 'Matched rule'), h('dd', {}, h('code', {}, `legacy ${a.legacy.trace.matchedRule}`), ' · ', h('code', {}, `modern ${a.modern.trace.matchedRule}`)),
+        h('dt', {}, 'Input (cents)'), h('dd', {}, h('code', {}, JSON.stringify(a.input))),
+        h('dt', {}, 'Conditions'), h('dd', {},
+          ...a.legacy.trace.conditions.map((c) => h('span', { class: 'kv-item' }, h('code', {}, `legacy ${c.id}: ${c.expression}`), ' ', boolChip(c.result))),
+          ...a.modern.trace.conditions.map((c) => h('span', { class: 'kv-item' }, h('code', {}, `modern ${c.id}: ${c.expression}`), ' ', boolChip(c.result))))),
+      differences.length
+        ? h('table', { class: 'mini-table mono' },
+          h('caption', {}, `${differences.length} differences found in the traces (category: ${differences[0].category})`),
+          h('thead', {}, h('tr', {}, ...['kind', 'subject', 'legacy', 'modern', 'expressions'].map((t) => h('th', { scope: 'col' }, t)))),
+          h('tbody', {}, differences.map((d) => h('tr', {},
+            h('td', {}, d.kind), h('td', {}, d.subject), h('td', {}, raw(d.legacy)), h('td', {}, raw(d.modern)),
+            h('td', {}, d.legacyExpression ? `${d.legacyExpression} | ${d.modernExpression}` : '—')))))
+        : h('p', {}, 'The traces show no differences.')));
+}
+
+// ---------------------------------------------------------------------------
+function mountReview(root) {
+  let current = null; // { input, review }
+  watch((s) => [s.tableStatus, s.analysis], (s) => {
+    if (!s.analysis) {
+      current = null;
+      return fill(root,
+        h('h3', { id: 'review-title' }, 'Review'),
+        h('p', { class: 'card-lede' }, 'After an analysis runs, record your decision here and download the audit report.'));
+    }
+    if (current && current.input === s.analysis.input) return;
+    current = { input: s.analysis.input, review: loadReview(s.analysis.input) };
+    renderReview(root, current);
+  });
+}
+
+const REVIEW_ICONS = { Pending: 'pending', Approved: 'checkCircle', Rejected: 'xCircle' };
+
+function renderReview(root, current) {
+  const saveStatus = h('p', { class: 'save-status', 'aria-live': 'polite' });
+  const downloadStatus = h('p', { class: 'download-status', 'aria-live': 'polite' });
+  const showSaved = (ok) => {
+    const r = current.review;
+    if (!ok) {
+      saveStatus.className = 'save-status is-warning';
+      return fill(saveStatus, icon('alert', { size: 14 }), 'Could not save in this browser (storage unavailable). The review is still included in the download.');
+    }
+    saveStatus.className = 'save-status';
+    return fill(saveStatus, icon(r.updatedAt ? 'checkCircle' : 'info', { size: 14 }),
+      r.updatedAt ? `Saved in this browser at ${formatTime(r.updatedAt)}` : 'Not reviewed yet');
+  };
+  const update = (patch) => {
+    current.review = Object.freeze({ ...current.review, ...patch, updatedAt: new Date().toISOString() });
+    showSaved(saveReview(current.input, current.review));
+  };
+
+  const radios = h('div', { class: 'segmented review-status' },
+    REVIEW_STATUSES.map((st) => h('label', { class: `segment segment-${st.toLowerCase()}` },
+      h('input', { type: 'radio', name: 'review-status', value: st, checked: current.review.status === st, onChange: () => update({ status: st }) }),
+      h('span', { class: 'segment-face' }, icon(REVIEW_ICONS[st], { size: 16 }), h('span', {}, st)))));
+  const comment = h('textarea', {
+    id: 'review-comment', class: 'input textarea', rows: '3', maxlength: '2000',
+    placeholder: 'For example: modern engine ignores the new shipment value; block go-live until fixed.',
+  });
+  comment.value = current.review.comment;
+  comment.addEventListener('input', () => update({ comment: comment.value }));
+
+  const downloadBtn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('download'), h('span', {}, 'Download JSON audit report'));
+  downloadBtn.addEventListener('click', () => {
+    const { analysis, table } = store.get();
+    const report = buildAuditReport({ analysis, review: current.review, tableName: table.name });
+    const name = reportFileName(report);
+    downloadJSON(name, report);
+    downloadStatus.className = 'download-status is-success';
+    fill(downloadStatus, icon('checkCircle', { size: 14 }), `Downloaded ${name}`);
+  });
+
+  fill(root,
+    h('div', { class: 'card-head' },
+      h('h3', { id: 'review-title' }, 'Review'),
+      h('p', { class: 'card-meta' }, `Transaction ${current.input.transactionId}`)),
+    h('p', { class: 'card-lede' }, 'Record your sign-off for this exact scenario. It is stored in this browser only and never changes the engine results.'),
+    h('fieldset', { class: 'fieldset' }, h('legend', { class: 'field-label' }, 'Review status'), radios),
+    h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'review-comment' }, 'Comment'), comment),
+    saveStatus,
+    h('div', { class: 'form-actions' }, downloadBtn),
+    h('p', { class: 'field-hint' }, 'The report contains the input, both engine results and traces, the comparison, the explanation, your review and a timestamp.'),
+    downloadStatus);
+  showSaved(true);
+}

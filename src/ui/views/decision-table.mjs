@@ -1,0 +1,198 @@
+// Decision Table: the parsed legacy table rendered as a printed rule sheet, marked up
+// with the latest analysis (matched rule column, evaluated conditions) from the legacy trace.
+import { watch } from '../store.mjs';
+import { h, fill } from '../dom.mjs';
+import { icon } from '../icons.mjs';
+import { formatCents, humanizeExpression, withValues } from '../format.mjs';
+import { viewHeader, emptyState, loadingState, tableErrorState, decisionLabel, boolChip } from '../components.mjs';
+
+export function mountDecisionTable(section) {
+  section.append(viewHeader('decision-table', 'Decision Table',
+    'The legacy credit-hold rules exactly as the old system reads them, loaded from data/credit-hold.dtable.'));
+  const body = h('div', { class: 'view-body' });
+  section.append(body);
+  watch((s) => [s.tableStatus, s.table, s.analysis], (s) => {
+    if (s.tableStatus === 'loading') return fill(body, loadingState('Loading the decision table…'));
+    if (s.tableStatus === 'error') return fill(body, tableErrorState(s.tableError));
+    return fill(body,
+      h('div', { class: 'table-intro' }, howToRead(s.table), latestRun(s.analysis)),
+      sheet(s.table, s.tableText, s.analysis),
+      h('details', { class: 'disclosure' },
+        h('summary', {}, icon('chevron', { size: 16, className: 'disclosure-chevron' }), h('span', {}, 'View the source file (data/credit-hold.dtable)')),
+        h('div', { class: 'disclosure-body' }, h('pre', { class: 'source' }, s.tableText))));
+  });
+}
+
+function howToRead(table) {
+  const actions = table.actions.map((a) => a.name).join(' or ');
+  const rules = table.rules.filter((r) => !r.isElse).map((r) => r.id).join(', ');
+  return h('section', { class: 'card how-to', 'aria-labelledby': 'howto-title' },
+    h('h3', { id: 'howto-title' }, icon('info', { size: 18 }), h('span', {}, 'How to read a decision table')),
+    h('ol', { class: 'how-to-list' },
+      h('li', {}, `Each column (${rules}) is one rule. The top rows are yes/no questions about the transaction.`),
+      h('li', {}, h('strong', {}, 'Y'), ' means the answer must be yes, ', h('strong', {}, 'N'), ' means no, ', h('strong', {}, '-'), ' means it does not matter.'),
+      h('li', {}, 'Rules are checked from left to right. The first column whose answers all fit is applied.'),
+      h('li', {}, h('strong', {}, 'X'), ` in the bottom rows marks what that rule does: ${actions}. `, h('strong', {}, 'ELSE'), ' is the safety net when no rule fits.')));
+}
+
+function latestRun(a) {
+  if (!a) {
+    return h('section', { class: 'card run-card', 'aria-labelledby': 'run-title' },
+      h('h3', { id: 'run-title', class: 'sr-only' }, 'Latest analysis'),
+      emptyState({
+        iconName: 'analysis',
+        title: 'No analysis yet',
+        body: 'Run an analysis to highlight the conditions the legacy engine evaluated and the rule it applied.',
+        action: h('a', { class: 'btn btn-secondary', href: '#/analysis' }, h('span', {}, 'Go to Analysis'), icon('arrowRight')),
+      }));
+  }
+  const t = a.legacy.trace;
+  return h('section', { class: 'card run-card', 'aria-labelledby': 'run-title' },
+    h('h3', { id: 'run-title' }, 'Latest analysis'),
+    h('p', { class: 'card-meta' }, `Transaction ${a.input.transactionId} · legacy engine`),
+    h('ul', { class: 'run-list' },
+      t.computed.map((c) => h('li', {},
+        h('span', { class: 'run-what' }, humanizeExpression(c.name)),
+        h('span', { class: 'run-values' }, `${withValues(c.expression, c.operands)} = ${formatCents(c.result)}`))),
+      t.conditions.map((c) => h('li', {},
+        h('span', { class: 'run-what' }, `${c.id} · ${humanizeExpression(c.expression)}?`),
+        h('span', { class: 'run-values' }, withValues(c.expression, c.actualValues), ' ', boolChip(c.result))))),
+    h('p', { class: 'run-result' }, icon('checkCircle', { size: 18 }),
+      h('span', {}, `Rule ${t.matchedRule} applied →`), decisionLabel(t.action)),
+    h('a', { class: 'text-link', href: '#/evidence' }, 'Compare with the modern engine', icon('arrowRight', { size: 14 })));
+}
+
+// --- printed sheet ---------------------------------------------------------
+
+// Leading "*" comment block of the source, shown as the sheet's printed heading.
+function headingLines(text) {
+  const out = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const t = raw.trim();
+    if (t === '' && out.length === 0) continue;
+    if (!t.startsWith('*')) break;
+    out.push(raw.replace(/^\s*\*\s?/, ''));
+  }
+  return out;
+}
+
+// Stub text as printed in the source (e.g. "C1 EXPOSURE GT CREDIT-LIMIT"), looked up by id.
+// Display only: the rule structure itself always comes from the parsed table.
+function sourceStubs(text) {
+  const map = new Map();
+  const computes = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const t = raw.trim();
+    if (t === '' || t.startsWith('*')) continue;
+    const head = t.split(/\s+/)[0];
+    if (head === 'COMPUTE') computes.push(t);
+    else if (t.includes('|') && !map.has(head)) map.set(head, t.slice(0, t.indexOf('|')).trim());
+  }
+  return { byId: map, computes };
+}
+
+const ENTRY_TEXT = { Y: 'Yes', N: 'No', '-': 'Does not matter', X: 'Do this action', '.': 'Not done' };
+
+function sheet(table, text, a) {
+  const trace = a?.legacy.trace ?? null;
+  const annotate = Boolean(trace);
+  const stubs = sourceStubs(text);
+  const ruleIds = table.rules.map((r) => r.id);
+  const matched = trace?.matchedRule ?? null;
+  const outcomes = new Map((trace?.conditions ?? []).map((c) => [c.id, c.result]));
+  const lastAction = table.actions.at(-1)?.id;
+
+  let line = 0;
+  const band = () => (Math.floor(line++ / 3) % 2 === 0 ? 'gb-green' : 'gb-white');
+  const filler = () => h('td', { class: 'fill', 'aria-hidden': 'true' });
+  const runCell = (content = '', sr = '') => (annotate
+    ? h('td', { class: 'run' }, h('span', { 'aria-hidden': 'true' }, content), sr ? h('span', { class: 'sr-only' }, sr) : null)
+    : null);
+  // Lines outside the rule grid (TABLE, ORDER, COMPUTE, END-TABLE) span the stub and rule columns.
+  const textRow = (content, cls = '', run = null) => h('tr', { class: `${band()} ${cls}`.trim() },
+    h('td', { class: 'stub wide', colspan: String(ruleIds.length + 1) }, content),
+    annotate ? h('td', { class: 'run' }, run ?? '') : null,
+    filler());
+  // Lines inside the grid keep one cell per rule, so the matched column stays one continuous box.
+  const gridRow = (cls, stub, cellFor, run) => h('tr', { class: `${band()} grid ${cls}`.trim() },
+    stub,
+    ruleIds.map((id) => {
+      const { entry = '', edge = '' } = cellFor(id);
+      return h('td', { class: `entry ${id === matched ? `is-matched ${edge}` : ''}`.trim() },
+        h('span', { 'aria-hidden': 'true' }, entry),
+        entry ? h('span', { class: 'sr-only' }, `${id}: ${ENTRY_TEXT[entry] ?? entry}`) : null);
+    }),
+    run,
+    filler());
+
+  // Printed heading first, so the green bars run continuously from the top of the sheet.
+  const lines = headingLines(text);
+  const titleIndex = lines.findIndex((l) => l.trim() !== '' && !/^-+$/.test(l.trim()));
+  const heading = lines.map((l, i) => h('div', { class: `sheet-line ${band()} ${i === titleIndex ? 'is-title' : ''}`.trim() }, l === '' ? '\u00a0' : l));
+  const spacer = h('div', { class: `sheet-line ${band()}`, 'aria-hidden': 'true' }, '\u00a0');
+
+  const rows = [
+    textRow(`TABLE ${table.name}`, 'strong'),
+    textRow(`ORDER ${table.order}`),
+    ...table.computes.map((c, i) => {
+      const computed = trace?.computed.find((x) => x.name === c.name);
+      return textRow(stubs.computes[i] ?? `COMPUTE ${c.name} = ${c.expression}`, '',
+        computed ? `= ${formatCents(computed.result, { symbol: false })}` : null);
+    }),
+    h('tr', { class: `${band()} grid rules-head` },
+      h('th', { scope: 'col', class: 'stub' }, 'RULES'),
+      ruleIds.map((id) => h('th', { scope: 'col', class: `entry ${id === matched ? 'is-matched is-top' : ''}`.trim() },
+        id, id === matched ? h('span', { class: 'sr-only' }, ' (matched in the latest analysis)') : null)),
+      annotate ? h('th', { scope: 'col', class: 'run' }, 'LAST RUN') : null,
+      filler()),
+    gridRow('section', h('th', { scope: 'row', class: 'stub' }, 'CONDITIONS'), () => ({}), runCell()),
+    ...table.conditions.map((c) => {
+      const has = outcomes.has(c.id);
+      const yes = outcomes.get(c.id);
+      return gridRow(has ? 'is-evaluated' : '',
+        h('th', { scope: 'row', class: 'stub' }, stubs.byId.get(c.id) ?? `${c.id} ${c.expression}`),
+        (id) => ({ entry: table.rules.find((r) => r.id === id).entries.find((e) => e.conditionId === c.id).entry }),
+        has ? runCell(yes ? 'Y' : 'N', `Latest analysis: condition ${c.id} was ${yes ? 'true' : 'false'}`) : runCell());
+    }),
+    gridRow('section', h('th', { scope: 'row', class: 'stub' }, 'ACTIONS'), () => ({}), runCell()),
+    ...table.actions.map((act) => gridRow('',
+      h('th', { scope: 'row', class: 'stub' }, stubs.byId.get(act.id) ?? `${act.id} ${act.name}`),
+      (id) => ({ entry: table.rules.find((r) => r.id === id).action === act.name ? 'X' : '.', edge: act.id === lastAction ? 'is-bottom' : '' }),
+      runCell(trace?.action === act.name ? 'X' : '.', trace?.action === act.name ? `Latest analysis: ${act.name} was taken` : `Latest analysis: ${act.name} not taken`))),
+    textRow('END-TABLE'),
+  ];
+  if (trace) {
+    rows.push(h('tr', { class: `${band()} marker-row` },
+      h('td', { class: 'stub wide marker', colspan: String(ruleIds.length + 2) },
+        icon('checkCircle', { size: 14 }),
+        h('span', {}, `LAST RUN ${a.input.transactionId}: RULE ${matched} MATCHED -> ${trace.action}`)),
+      filler()));
+  }
+
+  const stubWidth = Math.max(...[...stubs.byId.values(), 'CONDITIONS'].map((s) => s.length)) + 4;
+  return h('figure', { class: 'sheet-figure' },
+    h('div', { class: 'sheet-scroll', tabindex: '0', role: 'region', 'aria-label': 'Printed decision table (scrolls sideways on small screens)' },
+      h('div', { class: 'sheet' },
+        h('div', { class: 'sheet-margin', 'aria-hidden': 'true' }),
+        h('div', { class: 'sheet-body' },
+          h('div', { class: 'sheet-heading' }, heading),
+          spacer,
+          h('table', { class: 'sheet-grid' },
+            h('caption', { class: 'sr-only' }, `Decision table ${table.name}: conditions and actions for each rule${matched ? `; rule ${matched} matched in the latest analysis` : ''}`),
+            h('colgroup', {},
+              h('col', { style: `width:${stubWidth}ch` }),
+              ruleIds.map((id) => h('col', { style: `width:${Math.max(6, id.length + 3)}ch` })),
+              annotate ? h('col', { style: 'width:12ch' }) : null,
+              h('col', {})),
+            h('tbody', {}, rows))),
+        h('div', { class: 'sheet-margin', 'aria-hidden': 'true' }))),
+    h('figcaption', { class: 'sheet-caption' },
+      annotate
+        ? [
+          h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch is-matched', 'aria-hidden': 'true' }),
+            h('span', {}, `Highlighted column: rule ${matched} matched for transaction ${a.input.transactionId}.`)),
+          h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch is-run', 'aria-hidden': 'true' }),
+            h('span', {}, 'LAST RUN: condition answers and action recorded by the legacy engine.')),
+        ]
+        : h('span', { class: 'legend-item' }, icon('info', { size: 14 }), h('span', {}, 'Run an analysis to mark the matched rule and the evaluated conditions on this sheet.'))));
+}
