@@ -15,7 +15,9 @@ Core (Stage 1) is done. UI (Stage 2) and deployment (Stage 3) are pending.
 - [x] 6. **Shared cases + tests** — `src/cases.mjs` (12 + invalid) and
       `node --test` suite: parser, cases, boundary, order, ELSE fail-safe, traces,
       determinism, engine independence. (Req 6-8)
-- [ ] 7. **Stage 2 UI** — single-page app over the shared cases: Analysis, Decision
+- [x] 7. **Stage 2 UI** — single-page app over the shared cases: Analysis, Decision
       Table, Evidence trace viewer, Test Lab with review and JSON export; load the
-      table via `fetch()` + `parseTable`. _Pending._
+      table via `fetch()` + `parseTable`. `index.html` + `styles.css` + `src/ui/`
+      (store, views, runner, report) and `src/browser/load-table.mjs`; engine logic,
+      the `.dtable`, and tests unchanged. (Req 1-8)
 - [ ] 8. **Stage 3 deployment** — publish to GitHub Pages; add MIT license. _Pending._

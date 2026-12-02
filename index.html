@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Decision Autopsy</title>
+  <meta name="description" content="Find hidden decision errors before your new system goes live.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230E7C86'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M16 8v6c0 4-7 4.5-7 8M16 14c0 4 7 4.5 7 8'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="src/ui/app.mjs" onerror="document.getElementById('boot').dataset.state='error'"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="project">
+        <p class="project-label">Project</p>
+        <p class="project-name">Credit-hold migration</p>
+        <p class="project-meta">Legacy decision table vs. modern rules engine</p>
+      </div>
+      <nav class="nav" aria-label="Sections">
+        <a class="nav-link" href="#/analysis" data-route="analysis"><span data-icon="analysis"></span><span>Analysis</span></a>
+        <a class="nav-link" href="#/decision-table" data-route="decision-table"><span data-icon="table"></span><span>Decision Table</span></a>
+        <a class="nav-link" href="#/evidence" data-route="evidence"><span data-icon="evidence"></span><span>Evidence</span></a>
+        <a class="nav-link" href="#/test-lab" data-route="test-lab"><span data-icon="lab"></span><span>Test Lab</span></a>
+      </nav>
+      <div class="sidebar-foot">
+        <p class="sidebar-status" id="table-status" role="status">Loading legacy table…</p>
+        <p class="sidebar-note"><span data-icon="shield"></span><span>Runs entirely in your browser. No data leaves this page.</span></p>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="app-header">
+        <span class="brand-mark" data-icon="logo"></span>
+        <div>
+          <h1 class="brand-name">Decision Autopsy</h1>
+          <p class="tagline">Find hidden decision errors before your new system goes live.</p>
+        </div>
+      </header>
+
+      <main id="main" tabindex="-1">
+        <div id="boot" class="boot" role="status">
+          <p class="boot-loading">Loading Decision Autopsy…</p>
+          <p class="boot-error">Decision Autopsy could not start. Serve this folder over HTTP (for example <code>python3 -m http.server</code>) and open it again.</p>
+          <noscript><p>Decision Autopsy needs JavaScript to run the engines in your browser.</p></noscript>
+        </div>
+        <section class="view" data-view="analysis" aria-labelledby="h-analysis" hidden></section>
+        <section class="view" data-view="decision-table" aria-labelledby="h-decision-table" hidden></section>
+        <section class="view" data-view="evidence" aria-labelledby="h-evidence" hidden></section>
+        <section class="view" data-view="test-lab" aria-labelledby="h-test-lab" hidden></section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
