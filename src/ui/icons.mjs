@@ -26,6 +26,8 @@ const ICONS = {
   download: [p('M12 4v11'), p('M7.5 10.5L12 15l4.5-4.5'), p('M5 19.5h14')],
   clock: [c(12, 12, 9), p('M12 7.5V12l3 2')],
   file: [p('M6 3h8l4 4v14H6z'), p('M14 3v4h4')],
+  // Pencil — "Edit table" affordance on the Decision Table view.
+  edit: [p('M14.5 5.5l4 4'), p('M4 20l.9-3.6a2 2 0 0 1 .5-.9L15.8 5.2a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L8.5 18.6a2 2 0 0 1-.9.5L4 20z')],
   chevron: [p('M9.5 6l6 6-6 6')],
   arrowRight: [p('M5 12h14'), p('M13 6l6 6-6 6')],
   checkCircle: [c(12, 12, 9), p('M8 12.3l2.7 2.7L16 9.7')],

@@ -56,10 +56,11 @@ function boot() {
   show(routeFromHash() ?? 'analysis', { focus: false });
 
   const status = document.getElementById('table-status');
-  watch((s) => [s.tableStatus, s.table], (s) => {
+  watch((s) => [s.tableStatus, s.table, s.tableSource], (s) => {
     status.dataset.state = s.tableStatus;
     if (s.tableStatus === 'ready') {
-      fill(status, icon('checkCircle', { size: 16 }), `Legacy table loaded: ${s.table.name}`);
+      const suffix = s.tableSource === 'custom' ? ' · custom' : '';
+      fill(status, icon('checkCircle', { size: 16 }), `Legacy table loaded: ${s.table.name}${suffix}`);
     } else if (s.tableStatus === 'error') {
       fill(status, icon('xCircle', { size: 16 }), 'Legacy table unavailable');
     } else {

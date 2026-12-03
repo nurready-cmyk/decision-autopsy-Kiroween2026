@@ -3,12 +3,14 @@
 import { watch } from '../store.mjs';
 import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
+import { applyLegacyTable, resetLegacyTable } from '../actions.mjs';
 import { formatCents, humanizeExpression, withValues } from '../format.mjs';
 import { viewHeader, emptyState, loadingState, tableErrorState, decisionLabel, boolChip } from '../components.mjs';
 
 export function mountDecisionTable(section) {
   section.append(viewHeader('decision-table', 'Decision Table',
     'The legacy credit-hold rules, read straight from data/credit-hold.dtable.'));
+  section.append(editPanel());
   const body = h('div', { class: 'view-body' });
   section.append(body);
   watch((s) => [s.tableStatus, s.table, s.analysis], (s) => {
@@ -21,6 +23,94 @@ export function mountDecisionTable(section) {
         h('summary', {}, icon('chevron', { size: 16, className: 'disclosure-chevron' }), h('span', {}, 'View the source file (data/credit-hold.dtable)')),
         h('div', { class: 'disclosure-body' }, h('pre', { class: 'source' }, s.tableText))));
   });
+}
+
+// --- edit the table --------------------------------------------------------
+// Lets a user edit the legacy table, validate it with the existing parser and make it the
+// ACTIVE table everywhere. The parsed table lives in a single source (store.table via the
+// active-table controller), so an applied edit drives Analysis, this sheet and Batch Check.
+function editPanel() {
+  const statusBadge = h('span', { class: 'badge' });
+  const toggleBtn = h('button', {
+    type: 'button', class: 'btn btn-secondary', 'aria-expanded': 'false', 'aria-controls': 'dtable-editor-region',
+  }, icon('edit'), h('span', {}, 'Edit table'));
+
+  const textarea = h('textarea', {
+    id: 'dtable-editor', class: 'input textarea dtable-editor', rows: '16', spellcheck: 'false',
+    autocomplete: 'off', autocapitalize: 'off', 'aria-describedby': 'dtable-editor-hint',
+  });
+  const message = h('p', { class: 'form-message', 'aria-live': 'polite' });
+  const applyBtn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('checkCircle'), h('span', {}, 'Apply table'));
+  const resetBtn = h('button', { type: 'button', class: 'btn btn-secondary' }, icon('reset'), h('span', {}, 'Reset to default'));
+
+  const region = h('div', { id: 'dtable-editor-region', class: 'dtable-edit-region', hidden: true },
+    h('div', { class: 'field' },
+      h('label', { class: 'field-label', for: 'dtable-editor' }, 'Legacy decision table source'),
+      textarea,
+      h('p', { class: 'field-hint', id: 'dtable-editor-hint' },
+        'Edit the rules, then Apply. The text is parsed and validated by the same parser the app uses; on success it becomes the active legacy table for Analysis, this sheet and Batch Check. Money stays in integer cents.')),
+    message,
+    h('div', { class: 'form-actions' }, applyBtn, resetBtn));
+
+  const card = h('section', { class: 'card dtable-edit', 'aria-labelledby': 'dtable-edit-title' },
+    h('div', { class: 'card-head' },
+      h('div', { class: 'dtable-edit-head' },
+        h('h3', { id: 'dtable-edit-title' }, 'Edit the decision table'),
+        statusBadge),
+      toggleBtn),
+    h('p', { class: 'card-lede' },
+      'The legacy behavior is driven entirely by this table — the engine interprets it, nothing is hardcoded. Change a rule and apply it to watch Analysis and Batch Check follow the new rules.'),
+    region);
+
+  const setOpen = (open) => {
+    toggleBtn.setAttribute('aria-expanded', String(open));
+    region.hidden = !open;
+    fill(toggleBtn, icon(open ? 'chevron' : 'edit'), h('span', {}, open ? 'Hide editor' : 'Edit table'));
+    if (open) textarea.focus();
+  };
+  toggleBtn.addEventListener('click', () => setOpen(region.hidden));
+
+  applyBtn.addEventListener('click', () => {
+    const res = applyLegacyTable(textarea.value);
+    if (res.ok) {
+      message.className = 'form-message is-success';
+      fill(message, icon('checkCircle', { size: 16 }),
+        h('span', {}, 'Custom table applied. Analysis, this sheet and Batch Check now use your rules.'));
+      return;
+    }
+    const { code, line, message: reason } = res.error;
+    const detail = [code, line ? `line ${line}` : null].filter(Boolean).join(' · ');
+    message.className = 'form-message is-error';
+    fill(message, icon('alert', { size: 16 }),
+      h('span', {}, `Could not apply the table${detail ? ` (${detail})` : ''}: ${reason}. The previous valid table is still active.`));
+    textarea.focus();
+  });
+
+  resetBtn.addEventListener('click', () => {
+    resetLegacyTable();
+    message.className = 'form-message is-success';
+    fill(message, icon('checkCircle', { size: 16 }), h('span', {}, 'Restored the shipped default table.'));
+  });
+
+  // The badge and the textarea follow the single active-table source: the editor always shows
+  // the active source text (refreshed on load, apply and reset), and the badge shows which is live.
+  let lastText = null;
+  watch((s) => [s.tableStatus, s.tableSource, s.tableText], (s) => {
+    const ready = s.tableStatus === 'ready';
+    toggleBtn.disabled = !ready;
+    applyBtn.disabled = !ready;
+    resetBtn.disabled = !ready || s.tableSource !== 'custom';
+    const custom = s.tableSource === 'custom';
+    statusBadge.className = `badge ${custom ? 'badge-custom' : 'badge-neutral'}`;
+    fill(statusBadge, icon(custom ? 'file' : 'checkCircle', { size: 14 }),
+      custom ? 'Custom table in use' : 'Default table in use');
+    if (ready && s.tableText && s.tableText !== lastText) {
+      lastText = s.tableText;
+      textarea.value = s.tableText;
+    }
+  });
+
+  return card;
 }
 
 function howToRead(table) {

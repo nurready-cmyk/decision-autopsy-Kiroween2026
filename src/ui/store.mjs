@@ -19,8 +19,10 @@ export function createStore(initial) {
 
 export const store = createStore({
   tableStatus: 'loading', // loading | ready | error
-  table: null,
-  tableText: '',
+  table: null, // the ACTIVE parsed legacy table — read by Analysis and Batch alike
+  tableText: '', // source text of the active table
+  tableSource: 'default', // default | custom — which legacy table is active
+  defaultText: '', // shipped default source, kept so "Reset to default" needs no re-fetch
   tableError: null,
   suite: null, // latest test-suite run (page load or manual)
   analysis: null, // latest decision analysis

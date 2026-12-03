@@ -49,3 +49,25 @@ export function loadLastInput() {
 export function saveLastInput(input) {
   return writeJSON('last-input', input);
 }
+
+// Custom legacy decision table. Stored as raw source text so the active table survives a
+// reload; the engines never run on anything that has not been re-parsed on load.
+const CUSTOM_TABLE_KEY = 'custom-table';
+
+export function loadCustomTable() {
+  const text = readJSON(CUSTOM_TABLE_KEY, null);
+  return typeof text === 'string' ? text : null;
+}
+
+export function saveCustomTable(text) {
+  return writeJSON(CUSTOM_TABLE_KEY, String(text));
+}
+
+export function clearCustomTable() {
+  try {
+    globalThis.localStorage?.removeItem(PREFIX + CUSTOM_TABLE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
