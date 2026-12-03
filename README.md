@@ -1,233 +1,114 @@
-# Decision Autopsy
+[![Decision Autopsy — Legacy Decision Parity & Evidence Engine](docs/banner-title.svg)](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)
 
-> Find hidden decision errors before your new system goes live.
+[![Your new system can quietly make the wrong call — Decision Autopsy shows where, and how much money is at risk](docs/banner-value.svg)](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)
 
-Decision Autopsy resurrects a legacy decision-table credit-hold system, runs it
-beside a modern rules-engine replacement that carries a deliberate migration
-defect, and explains exactly where and why the two diverge — using traces
-recorded during execution, never reconstructed after the fact.
+[![Open the live demo](docs/banner-open.svg)](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)
 
-Built for the **Kiroween 2026** hackathon.
+*This project was created by Nurlan Dyussembayev specifically for Kiroween 2026 and has not been used anywhere before.*
 
-## Problem
+**[🔆 Open the live demo](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)** · [The problem](#-the-problem) · [Money at risk](#-how-much-money-is-at-risk) · [How it works](#-how-it-works) · [The revived table](#-the-revived-technology-a-living-decision-table) · [Proof](#-proof-you-can-check-yourself) · [Built with Kiro](#-how-we-built-it-with-kiro) · [Work with us](#-lets-work-together)
 
-When a business replaces an old decision system (a credit-hold policy, a pricing
-engine, an eligibility check) with a modern rewrite, the rewrite usually passes
-its own tests and still ships a subtle behavioral regression. The old rules were
-the real source of truth, but nobody can read them anymore, so divergences only
-surface in production — after a customer is wrongly put on hold, or wrongly let
-through.
+Category: **Resurrection** &nbsp;·&nbsp; Status: hackathon demo (not a finished product) &nbsp;·&nbsp; 72 tests passing &nbsp;·&nbsp; MIT License
 
-## Solution
+---
 
-Decision Autopsy puts both systems side by side on the same inputs and makes the
-difference auditable:
+## 🎯 The problem
 
-- The **legacy** behavior is defined by a human-readable decision table
-  (`data/credit-hold.dtable`) that is interpreted directly — it is the source of
-  truth, not a reimplementation.
-- The **modern** engine is a hand-written rules engine that carries a deliberate,
-  realistic migration defect (its exposure calculation ignores shipment value).
-- Both engines emit a **trace** as they run. The comparator lines the traces up,
-  reports `MATCH` or `DISCREPANCY`, and produces a plain-language explanation of
-  the first point of divergence plus a downloadable JSON audit report.
+Companies replace old software with new software all the time. The new system looks faster and cleaner. But when the code is rewritten, the **business rules get rewritten too** — and sometimes one of them quietly breaks.
 
-The UI never re-implements any rule. Every verdict, trace, and comparison comes
-from the shared engine modules in `src/`.
+The new system can pass every technical test and still make the **wrong business decision**. Usually nobody checks — and the mistake stays hidden until it costs money.
 
-## Target users
+Here is the **same customer**, seen by **both** systems:
 
-- **Engineers** migrating or refactoring a legacy decision/rules system who need
-  to prove the new implementation matches (or to pinpoint where it doesn't).
-- **QA and risk/compliance reviewers** who need an auditable, exportable record
-  of why two systems disagreed on a given transaction.
-- **Kiroween 2026 reviewers** evaluating the project.
+| | 🏛️ Old system | 🆕 New system |
+|---|---|---|
+| Customer already owes | $92,000 | $92,000 |
+| New order | $15,000 | $15,000 |
+| What it counts | the debt **+ the new order** | **only the debt** (ignores the new order) |
+| So the total it checks | **$107,000** | **$92,000** |
+| Credit limit | $100,000 | $100,000 |
+| **Decision** | ⛔ **HOLD** (correct) | ✅ **SHIP** (wrong) |
 
-## Main features
+Nothing crashed. No error appeared. The new system simply, confidently, approved an order it should have stopped.
 
-All four views run entirely in the browser over the same Stage 1 engines:
+![The Analysis screen: the two engines reach different decisions, with the money at risk shown](docs/screenshots/analysis.png)
 
-- **Analysis** — run one transaction, see the verdict and a plain-language
-  explanation, review it, and download a JSON audit report.
-- **Decision Table** — the legacy `.dtable` rendered as a printed rule sheet with
-  the matched rule highlighted. You can also **edit the table in place**: change a
-  rule, apply it (it is parsed and validated by the same parser), and both Analysis
-  and Batch Check immediately run against your edited rules. A custom table is kept
-  in `localStorage` until you reset to the shipped default.
-- **Evidence** — the legacy and modern execution traces shown side by side.
-- **Test Lab** — runs all shared cases in the browser (10 `MATCH`, 2
-  `DISCREPANCY`).
+## 💸 How much money is at risk
 
-Supporting qualities:
+One wrong decision is a problem. Hundreds of them is a disaster. **Batch Check** runs a whole stack of orders through both systems at once and shows the business result in plain numbers: how many decisions would change, and **how much money that puts at risk**.
 
-- **Deterministic & offline.** No network calls, no backend, no telemetry — the
-  sidebar note "Runs entirely in your browser. No data leaves this page." is
-  literally true.
-- **Exact money math.** Monetary values are handled as integer cents using exact
-  `BigInt` conversion (no floating-point multiply).
-- **Hardened input parsing.** The decision-table parser rejects oversized input
-  (`TOO_LARGE`) and prototype-pollution field names (`FORBIDDEN_NAME`).
-- **Strict CSP.** `index.html` ships a strict Content-Security-Policy and uses no
-  inline scripts, `eval`, or `innerHTML`.
-- **Reviews persist locally.** Analysis reviews are stored in `localStorage` and
-  never change engine results.
+![Batch Check: 24 orders, 5 decisions would change, $92,500 at risk](docs/screenshots/batch-check.png)
 
-## Architecture
+This is the heart of the product: not "we rewrote some code", but **"going live as-is would release $92,500 that should have been held."**
 
-Decision Autopsy is a **fully client-side single-page application**. There is no
-backend server, database, or external/AI service — the complete business logic
-runs as portable ES modules in the browser (and in Node for tests).
+## 💡 How it works
 
-```
-            data/credit-hold.dtable   (source of truth)
-                        │
-                        ▼  parseTable
-        ┌───────────────────────────────────────────┐
-        │              shared engines (src/)          │
-        │                                             │
-        │  input.mjs ──▶ legacy/ (table interpreter)  │
-        │            └─▶ modern/ (rules engine, buggy)│
-        │                     │                       │
-        │               compare.mjs  ──▶ MATCH /      │
-        │                                 DISCREPANCY │
-        └───────────────────────────────────────────┘
-               ▲                              ▲
-   node/load-table.mjs (fs)      browser/load-table.mjs (fetch)
-               ▲                              ▲
-        test/ (node:test)              src/ui/ (SPA views)
+Three simple steps — and the result is understandable without any technical training:
+
+1. **Enter an order** (or load the ready example / a whole batch).
+2. **Press one button.** Both systems decide, independently.
+3. **See the two decisions side by side** — with the exact reason they differ and the money at risk.
+
+```mermaid
+flowchart LR
+    A[One order] --> B["Legacy engine<br/>reads the decision table"]
+    A --> C["Modern engine<br/>has a hidden defect"]
+    B --> D{"Compare decisions<br/>and evidence"}
+    C --> D
+    D --> E["Clear verdict<br/>+ money at risk<br/>+ proof"]
 ```
 
-Design rules enforced across the codebase (see `.kiro/steering/`):
+The two engines never see each other's work. A separate comparison step explains the difference **from what actually happened** — no outside or generative AI makes any decision.
 
-- Business modules (`input`, `legacy/*`, `modern/*`, `compare`, `cases`) use **no
-  Node APIs**, so the same code runs in Node and the browser.
-- File access lives only in `src/node/` (Node, `fs`) and `src/browser/`
-  (browser, `fetch`).
-- `src/modern/` must never import from `src/legacy/`, keeping the two engines
-  independent.
-- Traces are recorded during execution, never reconstructed.
+## 🔎 The revived technology: a living decision table
 
-## Technology stack
+Decision Autopsy brings back a classic, almost-forgotten tool: the **rule-based decision table** — the simple yes/no (Y / N / –) rule sheet used in early enterprise systems. We don't just draw a picture of it. The app **reads it from a file and actually runs it** — and you can see exactly which rule fired.
 
-- **Language:** vanilla JavaScript, ES modules (`.mjs`).
-- **Runtime:** Node.js ≥ 18 (developed/tested on Node 22); any modern browser.
-- **UI:** hand-written SPA — DOM APIs, hash-based routing, no framework.
-- **Testing:** the built-in `node:test` runner (no test dependencies).
-- **Dependencies:** none. There is intentionally **no `package.json`** and no
-  build step.
-- **Storage:** browser `localStorage` (reviews only).
+![The decision table, read from a file and executed, with the matched rule highlighted](docs/screenshots/decision-table.png)
 
-## Project structure
+You can even **rewrite the rules yourself** inside the app and watch the decisions change — proof that this is a real, general engine, not logic hardcoded for one example. That also makes it useful for companies whose rules only live on paper or in someone's head: write the rule down as a table, and check whether the new software still follows it.
+
+## 🧪 Proof you can check yourself
+
+We don't ask you to take our word for it. A built-in **Test Lab** runs every scenario through the real engines, right in your browser, and 72 automated tests back the logic.
+
+![The Test Lab dashboard: pass/fail, match/discrepancy, and the parity rate](docs/screenshots/test-lab.png)
+
+Every result can be exported as a JSON audit report, and shared straight to **WhatsApp, Telegram or email** as a short summary with the live link.
+
+## 🛠 How we built it with Kiro
+
+- We first built and tested the **core engine** (the parser, the two engines, the comparison, the evidence).
+- Then Kiro wrote the project's **specs** — requirements, design and tasks — from the real architecture, and those specs drove the interface and release stages.
+- **Steering files** kept the work consistent across stages.
+
+We describe only the Kiro features we actually used. We revive the *idea* of the decision table; we do not claim to run authentic historical COBOL. The migration defect in the modern engine is deliberate — it is the thing the product is built to catch.
+
+## 🤝 Let's work together
+
+I'm **Nurlan Dyussembayev**. I'd be glad to work with:
+
+- companies modernizing their old systems,
+- teams who want to try this on a pilot project,
+- partners in business automation and AI,
+- the **Kiro community** — I'd like to help bring Kiro and AI-assisted building to businesses and developers across **Central Asia and the CIS**, as a future Kiro ambassador.
+
+📧 **kaznurlan@gmail.com**
+
+---
+
+### In short
+Business decision checking · legacy system modernization · business-rule validation · decision parity · decision-table engine · migration risk · money at risk · audit evidence · built with Kiro · Kiroween 2026 · Resurrection.
+
+### Built with
+HTML, CSS, plain JavaScript (ES modules), Node.js built-in test runner, browser localStorage. No frameworks, no server, no database, no outside AI. Runs as a static site on GitHub Pages.
 
 ```
-.
-├── index.html                 # SPA entry point (strict CSP, module script)
-├── styles.css                 # UI styles
-├── data/
-│   └── credit-hold.dtable      # Legacy decision table — source of truth
-├── src/
-│   ├── input.mjs               # Input normalization (dollars → integer cents)
-│   ├── compare.mjs             # Legacy vs. modern trace comparison
-│   ├── cases.mjs               # Shared test cases (used by tests and Test Lab)
-│   ├── legacy/
-│   │   ├── parser.mjs          # .dtable parser (hardened)
-│   │   ├── engine.mjs          # Decision-table interpreter
-│   │   └── active-table.mjs    # Single source for the active (editable) table
-│   ├── modern/
-│   │   └── engine.mjs          # Modern rules engine (deliberate defect)
-│   ├── node/load-table.mjs     # Node-only table loader (fs) — used by tests
-│   ├── browser/load-table.mjs  # Browser table loader (fetch)
-│   └── ui/                      # SPA: app, store, router, views/, components
-├── test/
-│   ├── engines.test.mjs        # Engine + comparison tests
-│   ├── parser.test.mjs         # Parser tests (incl. hardening)
-│   └── input.test.mjs          # Money conversion tests
-├── docs/
-│   ├── AUDIT.md                # Stage 2.5 security/correctness audit
-│   └── screenshots/            # One screenshot per view
-└── .kiro/                       # Specs and steering (requirements, design, tasks)
+node --test     # run the full test suite (72 tests)
 ```
 
-## Installation
+### Status
+A hackathon demo built for **Kiroween 2026** (Resurrection category). Not a finished commercial product.
 
-No installation and no dependencies are required — you only need the two
-runtimes used for the two workflows:
-
-- **Node.js ≥ 18** to run the test suite.
-- **A modern web browser** and any static file server to run the app.
-
-```bash
-git clone https://github.com/nurready-cmyk/decision-autopsy-Kiroween2026.git
-cd decision-autopsy-Kiroween2026
-```
-
-## Environment configuration
-
-None. Decision Autopsy has no environment variables, API keys, or configuration
-files, and makes no network requests at runtime. Nothing needs to be set up
-before running it.
-
-## Running locally
-
-Serve the repository root over HTTP with any static server (ES modules and
-`fetch()` require `http://`, not `file://`):
-
-```bash
-python3 -m http.server 8000
-# then open http://localhost:8000/
-```
-
-`index.html` is at the repo root; `styles.css` and `src/ui/` hold the interface.
-All asset paths are relative, so the app also works from a subpath (e.g. GitHub
-Pages).
-
-## Running tests
-
-```bash
-node --test
-```
-
-This runs the full `node:test` suite (72 tests across the engines, parser, input
-conversion, batch run and the active decision table). No flags or dependencies
-needed.
-
-## Deployment
-
-The app is fully static, so it deploys to any static host. For **GitHub Pages**:
-
-1. Push to `main` (done).
-2. In the repository's **Settings → Pages**, set **Source** to *Deploy from a
-   branch*, branch `main`, folder `/ (root)`.
-3. The site serves `index.html` from the repo root. Because all paths are
-   relative, it works correctly under the `/{repo-name}/` project subpath.
-
-Any other static host (Netlify, Vercel static, S3 + CloudFront, `nginx`) works
-the same way: serve the repository root as static files; there is no build step.
-
-## Example usage
-
-In the **Analysis** view, enter a transaction, for example:
-
-| Field             | Value     |
-| ----------------- | --------- |
-| Account balance   | `$92,000` |
-| Shipment value    | `$15,000` |
-| Credit limit      | `$100,000`|
-
-- **Legacy** computes exposure as balance + shipment = `$107,000` > `$100,000`
-  → **HOLD**.
-- **Modern** ignores the shipment value, so exposure = `$92,000` ≤ `$100,000`
-  → **SHIP**.
-- The comparator reports a **DISCREPANCY**, explains that the modern engine
-  omitted the shipment from exposure, and lets you download the JSON audit
-  report. The **Evidence** view shows both traces side by side.
-
-Run the full set in the **Test Lab** to see all shared cases classified as
-`MATCH` or `DISCREPANCY` in the browser.
-
-## Documentation
-
-- `docs/AUDIT.md` — independent Stage 2.5 security & correctness audit with
-  findings, severities, and verification notes.
-- `.kiro/specs/decision-autopsy/` — requirements, design, and tasks.
-- `.kiro/steering/` — product and technical constraints enforced across the code.
+### License
+MIT © 2026 Nurlan Dyussembayev
