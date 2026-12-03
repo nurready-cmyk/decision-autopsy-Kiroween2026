@@ -5,13 +5,7 @@ import { icon } from '../icons.mjs';
 import { runTestSuite } from '../actions.mjs';
 import { formatCents, fieldLabel, formatPercent, formatTime, formatRaw } from '../format.mjs';
 import { viewHeader, loadingState, tableErrorState, statusPill, decisionLabel } from '../components.mjs';
-
-const NS = 'http://www.w3.org/2000/svg';
-const svg = (tag, attrs) => {
-  const el = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  return el;
-};
+import { parityDonut } from '../charts.mjs';
 
 export function mountLab(section) {
   section.append(viewHeader('test-lab', 'Test Lab',
@@ -50,32 +44,6 @@ export function mountLab(section) {
   });
 }
 
-function donut(t) {
-  const r = 52;
-  const circumference = 2 * Math.PI * r;
-  const share = t.executed ? t.match / t.executed : 0;
-  const el = svg('svg', {
-    viewBox: '0 0 140 140', width: '124', height: '124', class: 'donut', role: 'img',
-    'aria-label': `Parity rate ${formatPercent(t.parityRate)}: ${t.match} of ${t.executed} scenarios match, ${t.discrepancy} discrepancies`,
-  });
-  const ring = (cls, length, offset) => svg('circle', {
-    cx: '70', cy: '70', r: String(r), class: cls, fill: 'none', 'stroke-width': '18',
-    'stroke-dasharray': `${length} ${circumference - length}`, 'stroke-dashoffset': String(-offset),
-    transform: 'rotate(-90 70 70)',
-  });
-  el.append(svg('circle', { cx: '70', cy: '70', r: String(r), class: 'donut-track', fill: 'none', 'stroke-width': '18' }));
-  if (t.executed) {
-    el.append(ring('donut-match', circumference * share, 0));
-    if (t.discrepancy) el.append(ring('donut-discrepancy', circumference * (1 - share), circumference * share));
-  }
-  const label = svg('text', { x: '70', y: '68', 'text-anchor': 'middle', class: 'donut-value' });
-  label.textContent = formatPercent(t.parityRate);
-  const sub = svg('text', { x: '70', y: '88', 'text-anchor': 'middle', class: 'donut-sub' });
-  sub.textContent = 'parity';
-  el.append(label, sub);
-  return el;
-}
-
 // Compact KPI tile: a label and a single number, optionally toned.
 function kpiTile(iconName, label, value, tone) {
   return h('div', { class: `kpi ${tone ?? ''}` },
@@ -97,7 +65,7 @@ function summary(suite) {
         h('h3', { id: 'parity-title' }, 'Parity'),
         h('p', { class: 'card-meta' }, `${t.executed} valid scenarios · ${suite.durationMs.toFixed(1)} ms`)),
       h('div', { class: 'parity-body' },
-        donut(t),
+        parityDonut(t, { noun: 'scenarios' }),
         h('div', { class: 'parity-side' },
           h('ul', { class: 'legend' },
             h('li', { class: 'is-match' }, icon('checkCircle', { size: 16 }), h('span', {}, `${t.match} MATCH`), h('span', { class: 'legend-sub' }, 'engines agree')),

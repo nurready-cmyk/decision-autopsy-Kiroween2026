@@ -4,12 +4,14 @@ import { icon } from './icons.mjs';
 import { fill } from './dom.mjs';
 import { loadLegacyTable } from './actions.mjs';
 import { mountAnalysis } from './views/analysis.mjs';
+import { mountBatch } from './views/batch.mjs';
 import { mountDecisionTable } from './views/decision-table.mjs';
 import { mountEvidence } from './views/evidence.mjs';
 import { mountLab } from './views/lab.mjs';
 
 const ROUTES = {
   analysis: { title: 'Analysis', mount: mountAnalysis },
+  'batch-check': { title: 'Batch Check', mount: mountBatch },
   'decision-table': { title: 'Decision Table', mount: mountDecisionTable },
   evidence: { title: 'Evidence', mount: mountEvidence },
   'test-lab': { title: 'Test Lab', mount: mountLab },
