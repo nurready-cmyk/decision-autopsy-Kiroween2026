@@ -427,6 +427,15 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .download-status.is-success { color: #216844; }
 .download-status.is-success .icon { color: var(--green); }
 
+/* ---------- Decision table: edit panel ---------- */
+.dtable-edit .card-head { align-items: center; }
+.dtable-edit-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.badge-custom { background: var(--amber-050); color: #7E5610; border: 1px solid #ECD8AE; }
+.badge-custom .icon { color: var(--amber); }
+.badge-neutral .icon { color: var(--green); }
+.dtable-edit-region { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.dtable-editor { min-height: 300px; font-family: var(--mono); font-size: 0.84rem; line-height: 1.55; white-space: pre; overflow-wrap: normal; tab-size: 2; }
+
 /* ---------- Decision table: intro ---------- */
 .table-intro { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 .how-to h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }

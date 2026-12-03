@@ -50,7 +50,10 @@ All four views run entirely in the browser over the same Stage 1 engines:
 - **Analysis** — run one transaction, see the verdict and a plain-language
   explanation, review it, and download a JSON audit report.
 - **Decision Table** — the legacy `.dtable` rendered as a printed rule sheet with
-  the matched rule highlighted.
+  the matched rule highlighted. You can also **edit the table in place**: change a
+  rule, apply it (it is parsed and validated by the same parser), and both Analysis
+  and Batch Check immediately run against your edited rules. A custom table is kept
+  in `localStorage` until you reset to the shipped default.
 - **Evidence** — the legacy and modern execution traces shown side by side.
 - **Test Lab** — runs all shared cases in the browser (10 `MATCH`, 2
   `DISCREPANCY`).
@@ -128,7 +131,8 @@ Design rules enforced across the codebase (see `.kiro/steering/`):
 │   ├── cases.mjs               # Shared test cases (used by tests and Test Lab)
 │   ├── legacy/
 │   │   ├── parser.mjs          # .dtable parser (hardened)
-│   │   └── engine.mjs          # Decision-table interpreter
+│   │   ├── engine.mjs          # Decision-table interpreter
+│   │   └── active-table.mjs    # Single source for the active (editable) table
 │   ├── modern/
 │   │   └── engine.mjs          # Modern rules engine (deliberate defect)
 │   ├── node/load-table.mjs     # Node-only table loader (fs) — used by tests
@@ -183,8 +187,9 @@ Pages).
 node --test
 ```
 
-This runs the full `node:test` suite (59 tests across engines, parser, and input
-conversion). No flags or dependencies needed.
+This runs the full `node:test` suite (72 tests across the engines, parser, input
+conversion, batch run and the active decision table). No flags or dependencies
+needed.
 
 ## Deployment
 
