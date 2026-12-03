@@ -15,7 +15,7 @@ const svg = (tag, attrs) => {
 
 export function mountLab(section) {
   section.append(viewHeader('test-lab', 'Test Lab',
-    'Run every demo scenario through both real engines in your browser and check how often they agree.'));
+    'Run every demo scenario through both engines and see how often they agree.'));
 
   const runStatus = h('p', { class: 'run-status', 'aria-live': 'polite' });
   const runBtn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('play'), h('span', {}, 'Run test suite'));
@@ -55,7 +55,7 @@ function donut(t) {
   const circumference = 2 * Math.PI * r;
   const share = t.executed ? t.match / t.executed : 0;
   const el = svg('svg', {
-    viewBox: '0 0 140 140', width: '140', height: '140', class: 'donut', role: 'img',
+    viewBox: '0 0 140 140', width: '124', height: '124', class: 'donut', role: 'img',
     'aria-label': `Parity rate ${formatPercent(t.parityRate)}: ${t.match} of ${t.executed} scenarios match, ${t.discrepancy} discrepancies`,
   });
   const ring = (cls, length, offset) => svg('circle', {
@@ -76,28 +76,33 @@ function donut(t) {
   return el;
 }
 
+// Compact KPI tile: a label and a single number, optionally toned.
+function kpiTile(iconName, label, value, tone) {
+  return h('div', { class: `kpi ${tone ?? ''}` },
+    h('p', { class: 'kpi-label' }, icon(iconName, { size: 14 }), h('span', {}, label)),
+    h('p', { class: 'kpi-value' }, String(value)));
+}
+
 function summary(suite) {
   const t = suite.totals;
-  const stat = (label, value, pill) => h('div', { class: 'stat' }, h('dt', {}, pill ?? label), h('dd', {}, String(value)));
-  return h('div', { class: 'lab-summary' },
-    h('section', { class: 'card totals', 'aria-labelledby': 'totals-title' },
-      h('h3', { id: 'totals-title' }, 'Totals'),
-      h('p', { class: 'card-meta' }, `${t.executed} valid scenarios · ran in ${suite.durationMs.toFixed(1)} ms`),
-      h('dl', { class: 'stats' },
-        stat('Scenarios executed', t.executed),
-        stat('PASS', t.pass, statusPill('PASS')),
-        stat('FAIL', t.fail, statusPill('FAIL')),
-        stat('MATCH', t.match, statusPill('MATCH')),
-        stat('DISCREPANCY', t.discrepancy, statusPill('DISCREPANCY')),
-        stat('Parity rate', formatPercent(t.parityRate))),
-      h('p', { class: 'field-hint' }, `Invalid-input checks: ${t.invalidPass} of ${t.invalidExecuted} rejected as expected (not counted in parity).`)),
-    h('section', { class: 'card parity', 'aria-labelledby': 'parity-title' },
-      h('h3', { id: 'parity-title' }, 'Parity'),
+  return h('div', { class: 'lab-dashboard' },
+    h('div', { class: 'kpi-row', role: 'group', 'aria-label': 'Test suite totals' },
+      kpiTile('lab', 'Scenarios', t.executed),
+      kpiTile('check', 'PASS', t.pass, 'is-match'),
+      kpiTile('checkCircle', 'MATCH', t.match, 'is-match'),
+      kpiTile('alert', 'Discrepancy', t.discrepancy, t.discrepancy ? 'is-discrepancy' : ''),
+      kpiTile('analysis', 'Parity', formatPercent(t.parityRate))),
+    h('section', { class: 'card lab-parity', 'aria-labelledby': 'parity-title' },
+      h('div', { class: 'card-head' },
+        h('h3', { id: 'parity-title' }, 'Parity'),
+        h('p', { class: 'card-meta' }, `${t.executed} valid scenarios · ${suite.durationMs.toFixed(1)} ms`)),
       h('div', { class: 'parity-body' },
         donut(t),
-        h('ul', { class: 'legend' },
-          h('li', { class: 'is-match' }, icon('checkCircle', { size: 16 }), h('span', {}, `${t.match} MATCH`), h('span', { class: 'legend-sub' }, 'engines agree')),
-          h('li', { class: 'is-discrepancy' }, icon('alert', { size: 16 }), h('span', {}, `${t.discrepancy} DISCREPANCY`), h('span', { class: 'legend-sub' }, 'engines disagree'))))));
+        h('div', { class: 'parity-side' },
+          h('ul', { class: 'legend' },
+            h('li', { class: 'is-match' }, icon('checkCircle', { size: 16 }), h('span', {}, `${t.match} MATCH`), h('span', { class: 'legend-sub' }, 'engines agree')),
+            h('li', { class: 'is-discrepancy' }, icon('alert', { size: 16 }), h('span', {}, `${t.discrepancy} DISCREPANCY`), h('span', { class: 'legend-sub' }, 'engines disagree'))),
+          h('p', { class: 'field-hint parity-note' }, `Invalid-input checks: ${t.invalidPass} of ${t.invalidExecuted} rejected as expected (not counted in parity).`)))));
 }
 
 function casesTable(suite) {
@@ -134,7 +139,7 @@ function invalidTable(suite) {
     h('div', { class: 'card-head' },
       h('h3', { id: 'invalid-title' }, 'Invalid-input checks'),
       h('p', { class: 'card-meta' }, 'Excluded from parity')),
-    h('p', { class: 'card-lede' }, 'These inputs must be rejected by the shared input validation before either engine makes a decision.'),
+    h('p', { class: 'card-lede' }, 'Rejected by the shared input validation before either engine runs.'),
     h('div', { class: 'table-scroll' },
       h('table', { class: 'data-table' },
         h('thead', {}, h('tr', {}, ...['Case', 'Invalid input', 'Expected', 'Legacy', 'Modern', 'Result'].map((c) => h('th', { scope: 'col' }, c)))),

@@ -34,6 +34,12 @@ const ICONS = {
   notEqual: [p('M5 9.5h14M5 14.5h14'), p('M15 5L9 19')],
   minusCircle: [c(12, 12, 9), p('M8 12h8')],
   shield: [p('M12 3l7.5 3v5.5c0 4.6-3.2 8.4-7.5 9.5-4.3-1.1-7.5-4.9-7.5-9.5V6z'), p('M8.8 12l2.2 2.2 4.2-4.4')],
+  // Banknote — replaces the 💸 emoji in the amount-at-risk tile so it renders everywhere.
+  banknote: [r(2.5, 6, 19, 12, 2.5), c(12, 12, 2.3), p('M6.5 9.2v5.6M17.5 9.2v5.6')],
+  // Share targets, drawn in the same 24x24 stroke style as the rest of the set.
+  mail: [r(2.5, 5, 19, 14, 2.5), p('M3.5 7.2l8.5 6 8.5-6')],
+  telegram: [p('M21.5 4.2L2.8 11.3l5.6 2.1 2.1 5.9 2.9-3.5 4.4 3.2z'), p('M8.4 13.4L21.5 4.2l-9.1 11.6')],
+  whatsapp: [p('M20.5 11.6a7.5 7.5 0 0 1-11 6.6L4.6 19.6l1.4-4.8a7.5 7.5 0 1 1 14.5-3.2z'), c(9, 12, 0.7, true), c(12, 12, 0.7, true), c(15, 12, 0.7, true)],
 };
 
 export function icon(name, { size = 16, label = null, className = '' } = {}) {

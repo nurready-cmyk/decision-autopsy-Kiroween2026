@@ -8,7 +8,7 @@ import { viewHeader, emptyState, loadingState, tableErrorState, decisionLabel, b
 
 export function mountDecisionTable(section) {
   section.append(viewHeader('decision-table', 'Decision Table',
-    'The legacy credit-hold rules exactly as the old system reads them, loaded from data/credit-hold.dtable.'));
+    'The legacy credit-hold rules, read straight from data/credit-hold.dtable.'));
   const body = h('div', { class: 'view-body' });
   section.append(body);
   watch((s) => [s.tableStatus, s.table, s.analysis], (s) => {
