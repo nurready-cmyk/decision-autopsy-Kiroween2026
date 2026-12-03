@@ -2,7 +2,7 @@
 import { CASES } from '../../cases.mjs';
 import { MONEY_FIELDS, InputError, normalizeInput, dollarsToCents } from '../../input.mjs';
 import { store, watch } from '../store.mjs';
-import { h, fill } from '../dom.mjs';
+import { h, fill, nextId } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runAnalysis, markInputsDirty } from '../actions.mjs';
 import { REVIEW_STATUSES, loadReview, saveReview, loadLastInput } from '../storage.mjs';
@@ -16,6 +16,8 @@ import {
 
 const GOLDEN = CASES.find((k) => k.id === 'GOLDEN').input;
 const FIELDS = ['transactionId', ...MONEY_FIELDS];
+// Live deployment, shared alongside the one-line text summary.
+const LIVE_URL = 'https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/';
 const HINTS = {
   transactionId: 'Any reference, e.g. an order or shipment number.',
   creditLimit: 'Maximum credit agreed with the customer.',
@@ -40,14 +42,15 @@ const sameInput = (a, b) => Boolean(a && b) && FIELDS.every((f) => a[f] === b[f]
 
 export function mountAnalysis(section) {
   section.append(viewHeader('analysis', 'Analysis',
-    'Run one transaction through the legacy and the modern engine and see whether they reach the same decision.'));
-
-  section.append(metricsBlock());
+    'Run one transaction through both engines and compare their decisions.'));
 
   const form = scenarioForm();
   const verdict = h('section', { class: 'card verdict', 'aria-labelledby': 'verdict-title' });
   const review = h('section', { class: 'card review', 'aria-labelledby': 'review-title' });
+  // Form + verdict first so "Run Decision Analysis" sits high on the page, above the fold.
   section.append(h('div', { class: 'analysis-grid' }, form.el, h('div', { class: 'analysis-results' }, verdict, review)));
+  // The demo-suite metrics are context, so they follow the primary action.
+  section.append(metricsBlock());
 
   watch((s) => [s.tableStatus, s.analysis, s.inputsDirty], (s) => renderVerdict(verdict, s));
   mountReview(review);
@@ -81,29 +84,49 @@ function metricsBlock() {
       h('a', { class: 'text-link', href: '#/test-lab' }, 'Open Test Lab', icon('arrowRight', { size: 14 }))),
     cards);
 
-  const card = (iconName, label, value, sub, tone) => h('div', { class: `metric ${tone ?? ''}` },
-    h('p', { class: 'metric-label' }, icon(iconName, { size: 16 }), h('span', {}, label)),
+  // Static (non-interactive) card used while the suite is loading or unavailable.
+  const staticCard = (iconName, label, value, sub) => h('div', { class: 'metric is-static' },
+    h('p', { class: 'metric-label' }, icon(iconName, { size: 15 }), h('span', {}, label)),
     h('p', { class: 'metric-value' }, value),
     h('p', { class: 'metric-sub' }, sub));
 
+  // Clickable + keyboard-focusable disclosure: activating a card reveals a one-line,
+  // plain-language explanation of its number. Text is set via textContent (strict CSP).
+  const card = (iconName, label, value, explainText, tone) => {
+    const panelId = nextId('metric-explain');
+    const explain = h('p', { class: 'metric-explain', id: panelId, hidden: true, role: 'region' }, explainText);
+    const btn = h('button', {
+      type: 'button', class: `metric ${tone ?? ''}`, 'aria-expanded': 'false', 'aria-controls': panelId,
+    },
+    h('span', { class: 'metric-label' }, icon(iconName, { size: 15 }), h('span', {}, label)),
+    h('span', { class: 'metric-value' }, value),
+    h('span', { class: 'metric-hint' }, icon('info', { size: 13 }), h('span', {}, 'What is this?')));
+    btn.addEventListener('click', () => {
+      const open = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', String(!open));
+      explain.hidden = open;
+    });
+    return h('div', { class: 'metric-wrap' }, btn, explain);
+  };
+
   watch((s) => [s.tableStatus, s.suite], (s) => {
     if (s.tableStatus === 'error') {
-      fill(meta, 'The suite could not run because the legacy decision table did not load.');
-      fill(cards, ...['Scenarios executed', 'Matching', 'Discrepancies', 'Parity rate'].map((l) => card('info', l, '—', 'Not available')));
+      fill(meta, 'The suite could not run: the legacy decision table did not load.');
+      fill(cards, ...['Scenarios executed', 'Matching', 'Discrepancies', 'Parity rate'].map((l) => staticCard('info', l, '—', 'Not available')));
       return;
     }
     if (!s.suite) {
       fill(meta, 'Running the demo scenarios with the real engines…');
-      fill(cards, ...['Scenarios executed', 'Matching', 'Discrepancies', 'Parity rate'].map((l) => card('clock', l, '—', 'Running…')));
+      fill(cards, ...['Scenarios executed', 'Matching', 'Discrepancies', 'Parity rate'].map((l) => staticCard('clock', l, '—', 'Running…')));
       return;
     }
     const t = s.suite.totals;
-    fill(meta, `${t.executed} scenarios from src/cases.mjs, run with the real engines ${s.suite.trigger === 'page-load' ? 'when this page loaded' : 'from the Test Lab'} at ${formatTime(s.suite.runAt)}.`);
+    fill(meta, `${t.executed} scenarios run with the real engines at ${formatTime(s.suite.runAt)}. Tap a card to see what each number means.`);
     fill(cards,
-      card('lab', 'Scenarios executed', String(t.executed), `${t.pass} of ${t.executed} behaved as specified`),
-      card('checkCircle', 'Matching', String(t.match), 'Both engines agree', 'is-match'),
-      card('alert', 'Discrepancies', String(t.discrepancy), 'Engines disagree', t.discrepancy ? 'is-discrepancy' : ''),
-      card('analysis', 'Parity rate', formatPercent(t.parityRate), `${t.match} of ${t.executed} scenarios match`));
+      card('lab', 'Scenarios', String(t.executed), `${t.executed} = orders we ran through both systems`),
+      card('checkCircle', 'Matching', String(t.match), `${t.match} = both systems agreed`, 'is-match'),
+      card('alert', 'Discrepancies', String(t.discrepancy), `${t.discrepancy} = the systems disagreed`, t.discrepancy ? 'is-discrepancy' : ''),
+      card('analysis', 'Parity rate', formatPercent(t.parityRate), `${formatPercent(t.parityRate)} = how often they agreed`));
   });
   return block;
 }
@@ -147,7 +170,7 @@ function scenarioForm() {
     h('div', { class: 'card-head' },
       h('h3', { id: 'form-title' }, 'Scenario input'),
       badge),
-    h('p', { class: 'card-lede' }, 'Enter amounts in dollars. They are converted to exact integer cents before either engine runs.'),
+    h('p', { class: 'card-lede' }, 'Amounts in dollars, stored as exact integer cents.'),
     ...FIELDS.map(fieldEl),
     formMessage,
     h('div', { class: 'form-actions' }, runBtn, resetBtn));
@@ -293,6 +316,7 @@ function renderVerdict(root, s) {
         h('p', { class: 'verdict-sub' }, match ? 'Both engines agree' : 'The engines disagree'))),
     riskTile(a),
     h('p', { class: 'verdict-lede' }, lede),
+    shareRow(a),
     h('div', { class: `explanation ${match ? '' : 'is-discrepancy'}` },
       h('h4', {}, 'Explanation'),
       h('p', { class: 'explanation-text' }, explanation),
@@ -315,7 +339,7 @@ function riskTile(a) {
     const over = formatDollars(overLimitBy);
     return h('div', { class: 'risk-tile is-risk' },
       h('p', { class: 'risk-headline' },
-        h('span', { class: 'risk-emoji', 'aria-hidden': 'true' }, '💸'),
+        h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('banknote', { size: 22 })),
         h('span', {}, `${formatDollars(amountAtRisk)} at risk`)),
       h('p', { class: 'risk-detail' },
         `The new system would release a ${shipment} shipment the old system would hold — `
@@ -328,6 +352,35 @@ function riskTile(a) {
       h('span', {}, '$0 at risk')),
     h('p', { class: 'risk-detail' },
       match ? 'Both systems agree.' : 'Neither decision would release money the other would hold.'));
+}
+
+// One-line, plain summary of the result for sharing (never the JSON file). Money is shown
+// in dollars; the amounts come from the comparison/risk layer, the UI only formats them.
+function shareSummary(a) {
+  const id = a.input.transactionId;
+  const status = a.comparison.status;
+  const risk = a.risk.amountAtRisk > 0 ? `${formatDollars(a.risk.amountAtRisk)} at risk` : 'nothing at risk';
+  return `Decision Autopsy — transaction ${id}: legacy ${a.legacy.decision} vs modern ${a.modern.decision} (${status}), ${risk}.`;
+}
+
+// "Share result" row: WhatsApp / Telegram / Email, each pre-filled with the summary + live URL.
+// wa.me and mailto carry the full message; t.me takes the URL and text separately. All encoded.
+function shareRow(a) {
+  const summary = shareSummary(a);
+  const message = `${summary} ${LIVE_URL}`;
+  const subject = `Decision Autopsy result — transaction ${a.input.transactionId} (${a.comparison.status})`;
+  const targets = [
+    ['whatsapp', 'WhatsApp', `https://wa.me/?text=${encodeURIComponent(message)}`],
+    ['telegram', 'Telegram', `https://t.me/share/url?url=${encodeURIComponent(LIVE_URL)}&text=${encodeURIComponent(summary)}`],
+    ['mail', 'Email', `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`],
+  ];
+  return h('div', { class: 'share-row' },
+    h('p', { class: 'share-label' }, 'Share result'),
+    h('div', { class: 'share-actions' },
+      targets.map(([iconName, text, href]) => h('a', {
+        class: 'btn btn-secondary share-btn', href, target: '_blank', rel: 'noopener noreferrer',
+      }, icon(iconName, { size: 16 }), h('span', {}, text)))),
+    h('p', { class: 'share-note' }, 'Sharing sends a short text summary and the live link, not the JSON file.'));
 }
 
 function conditionText(a, id) {

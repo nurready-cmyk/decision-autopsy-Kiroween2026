@@ -14,7 +14,7 @@ const GROUP = {
 
 export function mountEvidence(section) {
   section.append(viewHeader('evidence', 'Evidence',
-    'What each engine read, calculated and decided, as recorded while it ran. Use it to see exactly where the engines part ways.'));
+    'What each engine read, calculated and decided — recorded while it ran.'));
   const body = h('div', { class: 'view-body' });
   section.append(body);
 
