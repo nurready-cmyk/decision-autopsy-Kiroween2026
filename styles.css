@@ -616,6 +616,25 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
 .rejected.is-fail { color: var(--red); }
 .rejected.is-fail .icon { color: var(--red); }
 
+/* ---------- Batch Check ---------- */
+.batch-toolbar { display: flex; flex-direction: column; gap: 10px; }
+.batch-toolbar .card-lede { margin-bottom: 4px; }
+.batch-toolbar .field { margin-bottom: 0; }
+.batch-input { min-height: 150px; font-family: var(--mono); font-size: 0.86rem; line-height: 1.55; }
+.run-status.is-error { color: var(--red); }
+.run-status.is-error .icon { color: var(--red); }
+
+.batch-dashboard { display: flex; flex-direction: column; gap: 16px; }
+/* four KPI tiles (Orders checked · Decisions changed · Money at risk · Parity rate) */
+.kpi-row.is-four { grid-template-columns: repeat(4, 1fr); }
+
+.batch-risk { font-family: var(--mono); font-weight: 650; color: #8A4B10; }
+.batch-risk.is-zero { color: var(--ink-faint); font-weight: 500; }
+
+.batch-skip-list { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; }
+.batch-skip-list li { color: var(--ink-soft); }
+.batch-skip-list code { color: #7E5610; font-weight: 650; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
   .analysis-grid { grid-template-columns: 1fr; }
@@ -625,6 +644,7 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
   /* the content column narrows once the main grids go single-column: reflow the tile rows */
   .metrics { grid-template-columns: repeat(2, 1fr); }
   .kpi-row { grid-template-columns: repeat(3, 1fr); }
+  .kpi-row.is-four { grid-template-columns: repeat(2, 1fr); }
   .verdict-strip { grid-template-columns: 1fr; }
   .evidence-context { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(2, 1fr); }
@@ -645,6 +665,7 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
   body { font-size: 14.5px; }
   .metrics { grid-template-columns: 1fr; }
   .kpi-row { grid-template-columns: repeat(2, 1fr); }
+  .kpi-row.is-four { grid-template-columns: repeat(2, 1fr); }
   .stats { grid-template-columns: 1fr; }
   .form-actions .btn { width: 100%; }
 }

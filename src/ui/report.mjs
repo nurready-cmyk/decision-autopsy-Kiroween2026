@@ -32,6 +32,49 @@ export function buildAuditReport({ analysis, review, tableName, now = new Date()
   };
 }
 
+// Batch report: the per-row results and totals from runBatch, plus any skipped rows.
+// Engine outputs are copied exactly as produced; the UI only formats numbers for display.
+export function buildBatchReport({ batch, source = 'batch', tableName, now = new Date() }) {
+  return {
+    reportType: 'Decision Autopsy batch report',
+    schemaVersion: 1,
+    timestamp: now.toISOString(),
+    decisionTable: { name: tableName, source: 'data/credit-hold.dtable' },
+    moneyUnit: 'integer cents',
+    inputSource: source,
+    totals: {
+      count: batch.totals.count,
+      matches: batch.totals.matches,
+      discrepancies: batch.totals.discrepancies,
+      parityRate: Number.isFinite(batch.totals.parityRate) ? batch.totals.parityRate : null,
+      totalAtRisk: batch.totals.totalAtRisk,
+      skipped: batch.skipped.length,
+    },
+    results: batch.rows.map((r) => ({
+      input: r.input,
+      legacyDecision: r.legacyDecision,
+      modernDecision: r.modernDecision,
+      status: r.status,
+      amountAtRisk: r.amountAtRisk,
+    })),
+    skipped: batch.skipped.map((s) => ({
+      index: s.index,
+      transactionId: s.transactionId,
+      code: s.code,
+      field: s.field,
+      reason: s.reason,
+    })),
+    note: 'Integer cents. amountAtRisk is the shipment the modern engine would wrongly release '
+      + '(non-zero only when it SHIPS a transaction the legacy engine HOLDS). Skipped rows failed '
+      + 'the shared input validation and are excluded from parity and totals.',
+  };
+}
+
+export function batchReportFileName(report) {
+  const stamp = report.timestamp.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  return `decision-autopsy-batch-${stamp}.json`;
+}
+
 export function reportFileName(report) {
   const id = String(report.input.transactionId).replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 40) || 'transaction';
   const stamp = report.timestamp.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
