@@ -270,11 +270,14 @@ button.metric { font: inherit; cursor: pointer; transition: border-color 0.14s e
 button.metric:hover { box-shadow: var(--shadow); border-color: var(--border-strong); }
 button.metric:focus-visible { box-shadow: var(--focus); }
 .metric.is-match { border-top-color: var(--green); }
-.metric.is-discrepancy { border-top-color: var(--red); }
+/* Matching accent for the attention metric — a static amber tint, never animated, so the
+   money-at-risk alert stays the only moving element. */
+.metric.is-discrepancy { border-top-color: var(--amber); background: var(--amber-050); }
+.metric.is-discrepancy .metric-value { color: #8A4B10; }
 .metric-label { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); font-size: 0.78rem; font-weight: 600; }
 .metric-label .icon { color: var(--ink-faint); }
 .metric.is-match .metric-label .icon { color: var(--green); }
-.metric.is-discrepancy .metric-label .icon { color: var(--red); }
+.metric.is-discrepancy .metric-label .icon { color: var(--amber); }
 .metric-value { font-size: 1.6rem; font-weight: 700; color: var(--navy); letter-spacing: -0.02em; line-height: 1.15; }
 .metric-sub { color: var(--ink-faint); font-size: 0.78rem; margin-top: 2px; }
 .metric-hint { display: inline-flex; align-items: center; gap: 4px; color: var(--teal-700); font-size: 0.72rem; font-weight: 600; margin-top: 2px; }
@@ -393,6 +396,28 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .risk-tile.is-safe .risk-headline { color: #216844; }
 .risk-tile.is-safe .risk-headline .icon { color: var(--green); }
 .risk-tile.is-safe .risk-detail { color: #2F6B4B; }
+
+/* The single "warning light": the money-at-risk alert is the focal point — a slightly
+   stronger container and a thicker amber accent that glows with one slow, gentle pulse.
+   Only the accent animates (via ::after), never the whole card; strictly one animated
+   element on the Analysis screen. See the reduced-motion block for the static fallback. */
+.risk-tile.is-risk.is-focus {
+  position: relative;
+  background: #FAEAD2;
+  border-color: #E3C88E;
+  border-left-width: 5px;
+  box-shadow: var(--shadow-sm);
+}
+.risk-tile.is-risk.is-focus::after {
+  content: ""; position: absolute; top: -1px; bottom: -1px; left: -1px; width: 5px;
+  background: var(--amber); border-radius: var(--r) 0 0 var(--r);
+  animation: risk-accent-pulse 2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes risk-accent-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(183, 121, 31, 0); }
+  50% { box-shadow: 0 0 10px 1px rgba(183, 121, 31, 0.5); }
+}
 
 /* ---------- Share result ---------- */
 .share-row {
@@ -681,4 +706,9 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+  /* No pulse for users who prefer reduced motion: keep the emphasized state, static. */
+  .risk-tile.is-risk.is-focus::after {
+    animation: none;
+    box-shadow: 0 0 7px 0 rgba(183, 121, 31, 0.4);
+  }
 }
