@@ -97,3 +97,37 @@ function explain(status, ld, md, differences, fmt = (v) => v) {
   for (const d of differences) parts.push(TEMPLATES[d.kind](d, fmt));
   return parts.join(' ');
 }
+
+// --- Business impact of a disagreement --------------------------------------
+// The money a wrong go-live decision would release, in integer cents. A disagreement
+// only releases money when the MODERN engine SHIPS a transaction the LEGACY engine HOLDS:
+// a shipment goes out that the trusted system would have stopped. In every other case
+// (the engines agree, or the disagreement errs the safe way) nothing is wrongly released,
+// so amountAtRisk is 0.
+//
+//   amountAtRisk — the transaction's shipment value (the money wrongly released).
+//   overLimitBy  — legacy exposure minus the credit limit (how far past the limit the
+//                  legacy engine saw the account). Only meaningful when money is at risk.
+//
+// `input` is the normalized transaction (integer cents). This stays in the engine/comparison
+// layer and is covered by tests; the UI only formats the numbers it returns.
+export function assessRisk(legacy, modern, input) {
+  const modernShipsLegacyHolds =
+    legacy.decision !== modern.decision && legacy.decision === 'HOLD' && modern.decision === 'SHIP';
+  if (!modernShipsLegacyHolds) {
+    return { amountAtRisk: 0, overLimitBy: 0 };
+  }
+  const exposure = legacyExposure(legacy, input);
+  return {
+    amountAtRisk: input.shipmentValue,
+    overLimitBy: exposure - input.creditLimit,
+  };
+}
+
+// Exposure as the legacy engine computed it (outstanding balance + shipment value).
+// Prefer the value the engine actually recorded in its trace; fall back to the arithmetic
+// if a bare result without a trace is passed in.
+function legacyExposure(legacy, input) {
+  const computed = legacy.trace?.computed?.find((c) => c.name === 'exposure');
+  return computed ? computed.result : input.outstandingBalance + input.shipmentValue;
+}

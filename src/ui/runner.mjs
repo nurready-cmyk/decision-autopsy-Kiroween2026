@@ -2,7 +2,7 @@
 import { CASES, INVALID_CASES } from '../cases.mjs';
 import { runLegacy } from '../legacy/engine.mjs';
 import { runModern } from '../modern/engine.mjs';
-import { compareResults } from '../compare.mjs';
+import { compareResults, assessRisk } from '../compare.mjs';
 import { InputError } from '../input.mjs';
 import { formatCents } from './format.mjs';
 
@@ -18,6 +18,7 @@ export function analyze(table, input) {
     legacy,
     modern,
     comparison: compareResults(legacy, modern, { formatValue: moneyExplanation }),
+    risk: assessRisk(legacy, modern, input),
     runAt: new Date().toISOString(),
   });
 }

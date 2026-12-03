@@ -1,9 +1,10 @@
 // JSON audit report: engine outputs exactly as produced, plus the separate human review.
 
 export function buildAuditReport({ analysis, review, tableName, now = new Date() }) {
+  const risk = analysis.risk ?? { amountAtRisk: 0, overLimitBy: 0 };
   return {
     reportType: 'Decision Autopsy audit report',
-    schemaVersion: 1,
+    schemaVersion: 2,
     timestamp: now.toISOString(),
     analysisRunAt: analysis.runAt,
     decisionTable: { name: tableName, source: 'data/credit-hold.dtable' },
@@ -14,6 +15,13 @@ export function buildAuditReport({ analysis, review, tableName, now = new Date()
       modern: { decision: analysis.modern.decision, trace: analysis.modern.trace },
     },
     comparison: { status: analysis.comparison.status, differences: analysis.comparison.differences },
+    riskAssessment: {
+      amountAtRisk: risk.amountAtRisk,
+      overLimitBy: risk.overLimitBy,
+      note: 'Integer cents. amountAtRisk is the shipment the modern engine would wrongly release '
+        + '(non-zero only when it SHIPS a transaction the legacy engine HOLDS). overLimitBy is legacy '
+        + 'exposure minus the credit limit.',
+    },
     explanation: analysis.comparison.explanation,
     review: {
       status: review.status,

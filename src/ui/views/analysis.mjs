@@ -8,7 +8,7 @@ import { runAnalysis, markInputsDirty } from '../actions.mjs';
 import { REVIEW_STATUSES, loadReview, saveReview, loadLastInput } from '../storage.mjs';
 import { buildAuditReport, reportFileName, downloadJSON } from '../report.mjs';
 import {
-  formatCents, centsToInputText, fieldLabel, formatPercent, formatTime, decisionPhrase, humanizeExpression,
+  formatCents, formatDollars, centsToInputText, fieldLabel, formatPercent, formatTime, decisionPhrase, humanizeExpression,
 } from '../format.mjs';
 import {
   viewHeader, decisionLabel, notice, emptyState, loadingState, tableErrorState, boolChip,
@@ -291,6 +291,7 @@ function renderVerdict(root, s) {
         h('p', { class: 'verdict-status-text' }, icon(match ? 'checkCircle' : 'alert', { size: 22 }),
           h('span', {}, match ? 'MATCH' : 'DISCREPANCY DETECTED')),
         h('p', { class: 'verdict-sub' }, match ? 'Both engines agree' : 'The engines disagree'))),
+    riskTile(a),
     h('p', { class: 'verdict-lede' }, lede),
     h('div', { class: `explanation ${match ? '' : 'is-discrepancy'}` },
       h('h4', {}, 'Explanation'),
@@ -302,6 +303,31 @@ function renderVerdict(root, s) {
       h('a', { class: 'text-link', href: '#/evidence' }, 'Open the evidence', icon('arrowRight', { size: 14 })),
       h('a', { class: 'text-link', href: '#/decision-table' }, `See rule ${a.legacy.trace.matchedRule} in the decision table`, icon('arrowRight', { size: 14 }))),
     h('p', { class: 'sr-only', role: 'status' }, `Analysis complete: ${match ? 'match' : 'discrepancy detected'}.`));
+}
+
+// The business headline: how much money a wrong go-live would release. The amounts come
+// from the comparison layer (a.risk, computed and tested there); the UI only formats them.
+function riskTile(a) {
+  const { amountAtRisk, overLimitBy } = a.risk;
+  if (amountAtRisk > 0) {
+    const shipment = formatDollars(a.input.shipmentValue);
+    const limit = formatDollars(a.input.creditLimit);
+    const over = formatDollars(overLimitBy);
+    return h('div', { class: 'risk-tile is-risk' },
+      h('p', { class: 'risk-headline' },
+        h('span', { class: 'risk-emoji', 'aria-hidden': 'true' }, '💸'),
+        h('span', {}, `${formatDollars(amountAtRisk)} at risk`)),
+      h('p', { class: 'risk-detail' },
+        `The new system would release a ${shipment} shipment the old system would hold — `
+        + `it pushes the customer ${over} over their ${limit} limit.`));
+  }
+  const match = a.comparison.status === 'MATCH';
+  return h('div', { class: 'risk-tile is-safe' },
+    h('p', { class: 'risk-headline' },
+      icon('checkCircle', { size: 22 }),
+      h('span', {}, '$0 at risk')),
+    h('p', { class: 'risk-detail' },
+      match ? 'Both systems agree.' : 'Neither decision would release money the other would hold.'));
 }
 
 function conditionText(a, id) {

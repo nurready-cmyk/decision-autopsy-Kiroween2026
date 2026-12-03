@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { parseTable } from '../src/legacy/parser.mjs';
 import { runLegacy } from '../src/legacy/engine.mjs';
 import { runModern } from '../src/modern/engine.mjs';
-import { compareResults } from '../src/compare.mjs';
+import { compareResults, assessRisk } from '../src/compare.mjs';
 import { normalizeInput, InputError } from '../src/input.mjs';
 import { loadTable } from '../src/node/load-table.mjs';
 import { CASES, INVALID_CASES } from '../src/cases.mjs';
@@ -197,6 +197,31 @@ test('MATCH cases can still report internal differences', () => {
   const r = compareResults(runLegacy(table, CASES[1].input), runModern(CASES[1].input));
   assert.equal(r.status, 'MATCH');
   assert.ok(r.differences.some((d) => d.kind === 'field-read'));
+});
+
+// --- amount at risk ---------------------------------------------------------
+const caseById = (id) => CASES.find((k) => k.id === id);
+const riskFor = (id) => {
+  const k = caseById(id);
+  return assessRisk(runLegacy(table, k.input), runModern(k.input), normalizeInput(k.input));
+};
+
+test('amountAtRisk: GOLDEN releases the whole shipment and is $7,000 over the limit', () => {
+  const risk = riskFor('GOLDEN');
+  assert.equal(risk.amountAtRisk, 1500000); // the $15,000 shipment wrongly released
+  assert.equal(risk.overLimitBy, 700000); // legacy exposure $107,000 - $100,000 limit
+});
+
+test('amountAtRisk: a matching case puts no money at risk', () => {
+  const risk = riskFor('BELOW_LIMIT'); // both engines SHIP
+  assert.equal(risk.amountAtRisk, 0);
+  assert.equal(risk.overLimitBy, 0);
+});
+
+test('amountAtRisk: ONE_CENT_OVER releases exactly its shipment value', () => {
+  const risk = riskFor('ONE_CENT_OVER');
+  assert.equal(risk.amountAtRisk, caseById('ONE_CENT_OVER').input.shipmentValue);
+  assert.equal(risk.amountAtRisk, 1500001);
 });
 
 // --- engine independence ---------------------------------------------------

@@ -12,6 +12,13 @@ export function formatCents(cents, { symbol = true } = {}) {
 // Value shown in a dollar input field (the field has its own "$" prefix).
 export const centsToInputText = (cents) => formatCents(cents, { symbol: false });
 
+// Headline dollars: like formatCents but drops a trailing ".00" so whole-dollar amounts
+// read "$15,000" rather than "$15,000.00". Amounts with cents keep them ("$15,000.01").
+export function formatDollars(cents) {
+  const full = formatCents(cents);
+  return full.endsWith('.00') ? full.slice(0, -3) : full;
+}
+
 const LABELS = {
   transactionId: 'Transaction ID',
   creditLimit: 'Credit limit',
