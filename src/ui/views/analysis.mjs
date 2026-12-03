@@ -4,7 +4,7 @@ import { MONEY_FIELDS, InputError, normalizeInput, dollarsToCents } from '../../
 import { store, watch } from '../store.mjs';
 import { h, fill, nextId } from '../dom.mjs';
 import { icon } from '../icons.mjs';
-import { runAnalysis, markInputsDirty } from '../actions.mjs';
+import { runAnalysis } from '../actions.mjs';
 import { REVIEW_STATUSES, loadReview, saveReview, loadLastInput } from '../storage.mjs';
 import { buildAuditReport, reportFileName, downloadJSON } from '../report.mjs';
 import {
@@ -42,33 +42,37 @@ const sameInput = (a, b) => Boolean(a && b) && FIELDS.every((f) => a[f] === b[f]
 
 export function mountAnalysis(section) {
   section.append(viewHeader('analysis', 'Analysis',
-    'Run one transaction through both engines and compare their decisions.'));
+    'Edit any value to compare both engines instantly — the verdict and money at risk update as you type.'));
 
   const form = scenarioForm();
   const verdict = h('section', { class: 'card verdict', 'aria-labelledby': 'verdict-title' });
   const review = h('section', { class: 'card review', 'aria-labelledby': 'review-title' });
-  // Form + verdict first so "Run Decision Analysis" sits high on the page, above the fold.
-  section.append(h('div', { class: 'analysis-grid' }, form.el, h('div', { class: 'analysis-results' }, verdict, review)));
-  // The demo-suite metrics are context, so they follow the primary action.
+  // Metrics strip first so the suite totals sit above the fold alongside the form and verdict.
   section.append(metricsBlock());
+  section.append(h('div', { class: 'analysis-grid' }, form.el, h('div', { class: 'analysis-results' }, verdict, review)));
 
   watch((s) => [s.tableStatus, s.analysis, s.inputsDirty], (s) => renderVerdict(verdict, s));
   mountReview(review);
 
-  // Restore the last analysed scenario once the engines are ready (results are recomputed, never stored).
+  // Once the engines are ready, show a live result immediately: restore the last analysed
+  // scenario if one is saved, otherwise analyse the golden scenario already in the form.
+  // Results are always recomputed from the input, never stored.
   let restored = false;
   watch((s) => [s.tableStatus], (s) => {
     if (s.tableStatus !== 'ready' || restored) return;
     restored = true;
     const last = loadLastInput();
-    if (!last) return;
-    try {
-      const input = normalizeInput(last);
-      form.setValues(input);
-      runAnalysis(input);
-    } catch {
-      /* ignore a corrupt saved input; the golden scenario stays loaded */
+    if (last) {
+      try {
+        const input = normalizeInput(last);
+        form.setValues(input);
+        runAnalysis(input);
+        return;
+      } catch {
+        /* ignore a corrupt saved input; fall back to the golden scenario */
+      }
     }
+    runAnalysis(normalizeInput(GOLDEN));
   });
 }
 
@@ -163,14 +167,14 @@ function scenarioForm() {
       errors[name]);
   };
 
-  const runBtn = h('button', { type: 'submit', class: 'btn btn-primary' }, icon('play'), h('span', {}, 'Run Decision Analysis'));
-  const resetBtn = h('button', { type: 'button', class: 'btn btn-secondary' }, icon('reset'), h('span', {}, 'Reset to golden scenario'));
+  const runBtn = h('button', { type: 'submit', class: 'btn btn-primary' }, icon('play'), h('span', {}, 'Run now'));
+  const resetBtn = h('button', { type: 'button', class: 'btn btn-secondary' }, icon('reset'), h('span', {}, 'Reset to golden'));
 
   const el = h('form', { class: 'card scenario', novalidate: true, 'aria-labelledby': 'form-title' },
     h('div', { class: 'card-head' },
       h('h3', { id: 'form-title' }, 'Scenario input'),
       badge),
-    h('p', { class: 'card-lede' }, 'Amounts in dollars, stored as exact integer cents.'),
+    h('p', { class: 'card-lede' }, 'Amounts in dollars, stored as exact integer cents. The result updates automatically as you type.'),
     ...FIELDS.map(fieldEl),
     formMessage,
     h('div', { class: 'form-actions' }, runBtn, resetBtn));
@@ -209,9 +213,46 @@ function scenarioForm() {
     const golden = sameInput(input, GOLDEN);
     badge.className = `badge ${golden ? 'badge-demo' : 'badge-neutral'}`;
     fill(badge, icon(golden ? 'info' : 'file', { size: 14 }), golden ? 'Demo data · GOLDEN scenario' : 'Custom scenario');
-    const { analysis } = store.get();
-    markInputsDirty(Boolean(analysis) && !sameInput(input, analysis.input));
   }
+
+  // Live recalculation: a short debounce after any edit re-runs the analysis automatically,
+  // so the verdict, money-at-risk tile and explanation follow the input with no button press.
+  // Invalid input shows the inline field messages and never runs (and never crashes).
+  const DEBOUNCE_MS = 250;
+  let liveTimer = null;
+  const liveMessage = (cls, iconName, text) => {
+    formMessage.className = `form-message ${cls}`;
+    fill(formMessage, icon(iconName, { size: 16 }), h('span', {}, text));
+  };
+  function liveRun() {
+    const { input, errors: found } = read();
+    if (!input) {
+      for (const f of FIELDS) {
+        if (found.has(f)) { touched.add(f); showError(f, found.get(f)); }
+      }
+      liveMessage('is-error', 'alert',
+        `Enter valid values to update the result — fix the ${found.size === 1 ? 'highlighted field' : `${found.size} highlighted fields`}.`);
+      return;
+    }
+    for (const f of FIELDS) showError(f, null);
+    const { tableStatus, analysis } = store.get();
+    if (tableStatus !== 'ready') {
+      liveMessage('is-error', 'clock',
+        tableStatus === 'loading' ? 'The legacy decision table is still loading…' : 'The legacy decision table is unavailable.');
+      return;
+    }
+    if (analysis && sameInput(input, analysis.input)) {
+      formMessage.className = 'form-message';
+      fill(formMessage);
+      return;
+    }
+    const a = runAnalysis(input);
+    liveMessage('is-success', 'checkCircle', `Updated automatically at ${formatTime(a.runAt)}.`);
+  }
+  const scheduleLive = () => {
+    if (liveTimer) clearTimeout(liveTimer);
+    liveTimer = setTimeout(liveRun, DEBOUNCE_MS);
+  };
 
   function setValues(input) {
     inputs.transactionId.value = input.transactionId;
@@ -226,6 +267,7 @@ function scenarioForm() {
     inputs[name].addEventListener('input', () => {
       if (touched.has(name)) showError(name, read().errors.get(name));
       refreshBadge();
+      scheduleLive();
     });
     inputs[name].addEventListener('blur', () => {
       if (inputs[name].value.trim() === '' && !touched.has(name)) return;
@@ -298,7 +340,7 @@ function renderVerdict(root, s) {
 
   const engineCell = (label, result, ruleNote) => h('div', { class: 'verdict-cell' },
     h('p', { class: 'eyebrow' }, label),
-    h('p', { class: 'verdict-decision' }, decisionLabel(result.decision, { size: 22 })),
+    h('p', { class: 'verdict-decision' }, decisionLabel(result.decision, { size: 18 })),
     h('p', { class: 'verdict-sub' }, ruleNote));
 
   return fill(root,
@@ -311,7 +353,7 @@ function renderVerdict(root, s) {
       engineCell('Modern engine', a.modern, `Rule ${a.modern.trace.matchedRule} · rules engine`),
       h('div', { class: 'verdict-cell verdict-status' },
         h('p', { class: 'eyebrow' }, 'Comparison'),
-        h('p', { class: 'verdict-status-text' }, icon(match ? 'checkCircle' : 'alert', { size: 22 }),
+        h('p', { class: 'verdict-status-text' }, icon(match ? 'checkCircle' : 'alert', { size: 18 }),
           h('span', {}, match ? 'MATCH' : 'DISCREPANCY DETECTED')),
         h('p', { class: 'verdict-sub' }, match ? 'Both engines agree' : 'The engines disagree'))),
     riskTile(a),
@@ -342,7 +384,7 @@ function riskTile(a) {
     // once, slowly (CSS only; disabled under prefers-reduced-motion).
     return h('div', { class: 'risk-tile is-risk is-focus' },
       h('p', { class: 'risk-headline' },
-        h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('alert', { size: 22 })),
+        h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('alert', { size: 18 })),
         h('span', {}, `${formatDollars(amountAtRisk)} at risk`)),
       h('p', { class: 'risk-detail' },
         `The new system would release a ${shipment} shipment the old system would hold — `
@@ -353,13 +395,13 @@ function riskTile(a) {
   if (match) {
     return h('div', { class: 'risk-tile is-safe is-allclear' },
       h('p', { class: 'risk-headline' },
-        h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('checkCircle', { size: 22 })),
+        h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('checkCircle', { size: 18 })),
         h('span', {}, 'All clear — both systems agree')),
       h('p', { class: 'risk-detail' }, 'Both systems reach the same decision. $0 at risk.'));
   }
   return h('div', { class: 'risk-tile is-safe' },
     h('p', { class: 'risk-headline' },
-      icon('checkCircle', { size: 22 }),
+      icon('checkCircle', { size: 18 }),
       h('span', {}, '$0 at risk')),
     h('p', { class: 'risk-detail' },
       'Neither decision would release money the other would hold.'));
