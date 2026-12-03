@@ -3,11 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Strict CSP: no inline/eval script, no external origins. Everything is served from this origin.
+       img-src allows the inline data: favicon; connect-src 'self' is for fetching the .dtable.
+       frame-ancestors/X-Frame-Options must be set as an HTTP header at deploy time (ignored in <meta>). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Decision Autopsy</title>
   <meta name="description" content="Find hidden decision errors before your new system goes live.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230E7C86'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M16 8v6c0 4-7 4.5-7 8M16 14c0 4 7 4.5 7 8'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
-  <script type="module" src="src/ui/app.mjs" onerror="document.getElementById('boot').dataset.state='error'"></script>
+  <script type="module" src="src/ui/app.mjs"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -42,7 +46,7 @@
       <main id="main" tabindex="-1">
         <div id="boot" class="boot" role="status">
           <p class="boot-loading">Loading Decision Autopsy…</p>
-          <p class="boot-error">Decision Autopsy could not start. Serve this folder over HTTP (for example <code>python3 -m http.server</code>) and open it again.</p>
+          <p class="boot-hint">If this message stays, open the app over HTTP (for example <code>python3 -m http.server</code>) rather than from a <code>file://</code> path, so the browser can load its modules.</p>
           <noscript><p>Decision Autopsy needs JavaScript to run the engines in your browser.</p></noscript>
         </div>
         <section class="view" data-view="analysis" aria-labelledby="h-analysis" hidden></section>

@@ -140,8 +140,7 @@ main:focus-visible { box-shadow: none; }
 .view-body { display: flex; flex-direction: column; gap: 22px; }
 
 .boot { padding: 40px 0; color: var(--ink-soft); }
-.boot-error, .boot[data-state="error"] .boot-loading { display: none; }
-.boot[data-state="error"] .boot-error { display: block; color: var(--red); }
+.boot-hint { margin-top: 8px; font-size: 0.86rem; color: var(--ink-faint); max-width: 60ch; }
 
 /* ---------- View header ---------- */
 .view-header { display: flex; flex-direction: column; gap: 6px; }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTable, TableParseError } from '../src/legacy/parser.mjs';
+import { parseTable, TableParseError, MAX_TABLE_CHARS } from '../src/legacy/parser.mjs';
 import { loadTable, loadTableText } from '../src/node/load-table.mjs';
 
 const VALID = `TABLE T
@@ -58,4 +58,13 @@ test('malformed: compute using unknown field', () => bad('OUTSTANDING-BALANCE +'
 test('malformed: separator missing', () => bad('C1 EXPOSURE GT CREDIT-LIMIT | Y N -', 'C1 EXPOSURE GT CREDIT-LIMIT Y N -', 'MISSING_SEPARATOR'));
 test('errors carry line numbers', () => {
   try { parseTable(VALID.replace('| Y N -', '| Y Q -')); assert.fail(); } catch (e) { assert.equal(e.line, 6); }
+});
+
+// --- hardening -------------------------------------------------------------
+test('hardening: rejects a prototype-polluting operand name', () => bad('EXPOSURE GT CREDIT-LIMIT', 'CONSTRUCTOR GT CREDIT-LIMIT', 'FORBIDDEN_NAME'));
+test('hardening: rejects a prototype-polluting compute name', () => bad('COMPUTE EXPOSURE =', 'COMPUTE PROTOTYPE =', 'FORBIDDEN_NAME'));
+test('hardening: rejects a prototype-polluting action name', () => bad('A1 HOLD', 'A1 CONSTRUCTOR', 'FORBIDDEN_NAME'));
+test('hardening: rejects an oversized source', () => {
+  assert.throws(() => parseTable('*'.repeat(MAX_TABLE_CHARS + 1)),
+    (e) => e instanceof TableParseError && e.code === 'TOO_LARGE');
 });

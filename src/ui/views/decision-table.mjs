@@ -93,6 +93,14 @@ function sourceStubs(text) {
 
 const ENTRY_TEXT = { Y: 'Yes', N: 'No', '-': 'Does not matter', X: 'Do this action', '.': 'Not done' };
 
+// A <col> with its width set via CSSOM, so no inline style attribute is needed
+// (keeps the page compatible with a strict style-src 'self' CSP).
+function col(width) {
+  const el = h('col', {});
+  el.style.width = width;
+  return el;
+}
+
 function sheet(table, text, a) {
   const trace = a?.legacy.trace ?? null;
   const annotate = Boolean(trace);
@@ -180,9 +188,9 @@ function sheet(table, text, a) {
           h('table', { class: 'sheet-grid' },
             h('caption', { class: 'sr-only' }, `Decision table ${table.name}: conditions and actions for each rule${matched ? `; rule ${matched} matched in the latest analysis` : ''}`),
             h('colgroup', {},
-              h('col', { style: `width:${stubWidth}ch` }),
-              ruleIds.map((id) => h('col', { style: `width:${Math.max(6, id.length + 3)}ch` })),
-              annotate ? h('col', { style: 'width:12ch' }) : null,
+              col(`${stubWidth}ch`),
+              ruleIds.map((id) => col(`${Math.max(6, id.length + 3)}ch`)),
+              annotate ? col('12ch') : null,
               h('col', {})),
             h('tbody', {}, rows))),
         h('div', { class: 'sheet-margin', 'aria-hidden': 'true' }))),

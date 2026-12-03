@@ -3,7 +3,11 @@
 const only = (a, b) => a.filter((x) => !b.includes(x));
 const show = (v) => JSON.stringify(v);
 
-export function compareResults(legacy, modern) {
+// `options.formatValue(value)` lets a caller present money values in the explanation
+// (e.g. cents -> "$107,000.00"). It only affects the prose; the structured `differences`
+// always carry the raw values. Defaults to identity, so comparison stays deterministic.
+export function compareResults(legacy, modern, options = {}) {
+  const format = typeof options.formatValue === 'function' ? options.formatValue : (v) => v;
   const differences = [];
   const L = legacy.trace;
   const M = modern.trace;
@@ -64,7 +68,7 @@ export function compareResults(legacy, modern) {
   // not a discrepancy. On DISCREPANCY the differences explain the disagreement.
   const category = status === 'MATCH' ? 'supporting' : 'discrepancy';
   const labelled = differences.map((d) => ({ ...d, category }));
-  return { status, differences: labelled, explanation: explain(status, legacy.decision, modern.decision, labelled) };
+  return { status, differences: labelled, explanation: explain(status, legacy.decision, modern.decision, labelled, format) };
 }
 
 const TEMPLATES = {
@@ -72,8 +76,8 @@ const TEMPLATES = {
   'field-read': (d) => (d.legacy === 'read'
     ? `Legacy read ${d.subject}, Modern did not.`
     : `Modern read ${d.subject}, Legacy did not.`),
-  'computed-value': (d) =>
-    `Computed value ${d.subject} was ${d.legacy} in Legacy (${d.legacyExpression}) and ${d.modern} in Modern (${d.modernExpression}).`,
+  'computed-value': (d, fmt) =>
+    `Computed value ${d.subject} was ${fmt(d.legacy)} in Legacy (${d.legacyExpression}) and ${fmt(d.modern)} in Modern (${d.modernExpression}).`,
   'computed-presence': (d) => (d.legacy === 'computed'
     ? `Legacy computed ${d.subject}, Modern did not.`
     : `Modern computed ${d.subject}, Legacy did not.`),
@@ -84,12 +88,12 @@ const TEMPLATES = {
     : `Modern evaluated condition ${d.subject}, Legacy did not.`),
 };
 
-function explain(status, ld, md, differences) {
+function explain(status, ld, md, differences, fmt = (v) => v) {
   const parts = [];
   if (status === 'MATCH') {
     parts.push(`Both engines returned ${ld}.`);
     if (differences.length) parts.push('Supporting differences (no effect on this matching decision):');
   }
-  for (const d of differences) parts.push(TEMPLATES[d.kind](d));
+  for (const d of differences) parts.push(TEMPLATES[d.kind](d, fmt));
   return parts.join(' ');
 }
