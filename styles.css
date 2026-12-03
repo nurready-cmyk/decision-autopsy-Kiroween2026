@@ -346,6 +346,25 @@ main:focus-visible { box-shadow: none; }
 .verdict-strip.is-discrepancy .verdict-status-text .icon { color: var(--red); }
 .verdict-lede { font-size: 1.02rem; color: var(--ink); line-height: 1.55; }
 
+/* ---------- Amount at risk ---------- */
+.risk-tile {
+  margin: 4px 0 16px; padding: 16px 18px;
+  border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--r);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.risk-headline { display: flex; align-items: center; gap: 10px; font-size: 1.5rem; font-weight: 750; letter-spacing: -0.01em; line-height: 1.1; }
+.risk-emoji { font-size: 1.5rem; line-height: 1; }
+.risk-detail { font-size: 0.95rem; line-height: 1.55; }
+
+.risk-tile.is-risk { background: var(--amber-050); border-color: #ECD8AE; border-left-color: var(--amber); }
+.risk-tile.is-risk .risk-headline { color: #8A4B10; }
+.risk-tile.is-risk .risk-detail { color: #7E5610; }
+
+.risk-tile.is-safe { background: var(--green-050); border-color: #BBE0CB; border-left-color: var(--green); }
+.risk-tile.is-safe .risk-headline { color: #216844; }
+.risk-tile.is-safe .risk-headline .icon { color: var(--green); }
+.risk-tile.is-safe .risk-detail { color: #2F6B4B; }
+
 .explanation { background: var(--surface-2); border: 1px solid var(--border); border-left: 4px solid var(--teal); border-radius: var(--r-sm); padding: 14px 16px; margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
 .explanation.is-discrepancy { border-left-color: var(--red); }
 .explanation h4 { color: var(--ink-faint); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
