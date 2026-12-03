@@ -4,6 +4,8 @@
 
 [![Open the live demo](docs/banner-open.svg)](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)
 
+**English** · [Русский](README.ru.md) · [Español](README.es.md) · [中文](README.zh.md)
+
 *This project was created by Nurlan Dyussembayev specifically for Kiroween 2026 and has not been used anywhere before.*
 
 **[🔆 Open the live demo](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)** · [The problem](#-the-problem) · [Money at risk](#-how-much-money-is-at-risk) · [How it works](#-how-it-works) · [The revived table](#-the-revived-technology-a-living-decision-table) · [Proof](#-proof-you-can-check-yourself) · [Built with Kiro](#-how-we-built-it-with-kiro) · [Work with us](#-lets-work-together)
