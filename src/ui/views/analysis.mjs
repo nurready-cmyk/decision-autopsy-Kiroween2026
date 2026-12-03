@@ -337,21 +337,32 @@ function riskTile(a) {
     const shipment = formatDollars(a.input.shipmentValue);
     const limit = formatDollars(a.input.creditLimit);
     const over = formatDollars(overLimitBy);
-    return h('div', { class: 'risk-tile is-risk' },
+    // Money at risk: this is the one "warning light" on the screen. The container is the
+    // focal point (is-focus), carries a small warning icon, and its amber accent pulses
+    // once, slowly (CSS only; disabled under prefers-reduced-motion).
+    return h('div', { class: 'risk-tile is-risk is-focus' },
       h('p', { class: 'risk-headline' },
-        h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('banknote', { size: 22 })),
+        h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('alert', { size: 22 })),
         h('span', {}, `${formatDollars(amountAtRisk)} at risk`)),
       h('p', { class: 'risk-detail' },
         `The new system would release a ${shipment} shipment the old system would hold — `
         + `it pushes the customer ${over} over their ${limit} limit.`));
   }
   const match = a.comparison.status === 'MATCH';
+  // Both systems agree with nothing at risk: a calm, positive "all clear" state, no animation.
+  if (match) {
+    return h('div', { class: 'risk-tile is-safe is-allclear' },
+      h('p', { class: 'risk-headline' },
+        h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('checkCircle', { size: 22 })),
+        h('span', {}, 'All clear — both systems agree')),
+      h('p', { class: 'risk-detail' }, 'Both systems reach the same decision. $0 at risk.'));
+  }
   return h('div', { class: 'risk-tile is-safe' },
     h('p', { class: 'risk-headline' },
       icon('checkCircle', { size: 22 }),
       h('span', {}, '$0 at risk')),
     h('p', { class: 'risk-detail' },
-      match ? 'Both systems agree.' : 'Neither decision would release money the other would hold.'));
+      'Neither decision would release money the other would hold.'));
 }
 
 // One-line, plain summary of the result for sharing (never the JSON file). Money is shown
