@@ -1,19 +1,22 @@
 // Re-run a downloaded Decision Autopsy report and check it reproduces. Pure and async (SHA-256
-// via Web Crypto); no Node/DOM APIs, no store, no localStorage. It reuses the real parser and
-// engines, so "reproduced" means the stored inputs actually yield the stored results.
+// via Web Crypto); no DOM, no store, no localStorage. It rebuilds the expected report from the
+// table and inputs stored in the file, using the SAME builders the app uses, then compares every
+// field except a small ignore list — so an edit anywhere (explanation, differences, a name, a
+// total) is caught, not just the few fields a hand-written check happened to look at.
 //
 // Honesty: this proves the report is INTERNALLY CONSISTENT and reproducible from its own stored
-// table and inputs. It does NOT prove who produced it, nor that the inputs and results were not
+// table and inputs. It does NOT prove who produced it, nor that inputs and results were not
 // rewritten together — a forger who recomputes consistently would also pass.
 
 import { parseTable, TableParseError } from './legacy/parser.mjs';
-import { runLegacy } from './legacy/engine.mjs';
-import { runModern } from './modern/engine.mjs';
-import { compareResults, assessRisk } from './compare.mjs';
-import { InputError } from './input.mjs';
+import { runBatch } from './batch.mjs';
+import { analyze } from './ui/runner.mjs';
+import { buildAuditReport, buildBatchReport } from './ui/report.mjs';
 import { tableFingerprint } from './table-fingerprint.mjs';
 
-export const MAX_REPORT_BYTES = 2 * 1024 * 1024; // 2 MB
+export const MAX_REPORT_BYTES = 8 * 1024 * 1024; // 8 MB — covers the largest report the app makes
+
+const EMPTY_REVIEW = { status: 'Pending', comment: '', updatedAt: null };
 
 export class ReportError extends Error {
   constructor(code, message) {
@@ -23,24 +26,42 @@ export class ReportError extends Error {
   }
 }
 
-function deepEqual(a, b) {
-  if (a === b) return true;
-  if (typeof a !== typeof b || a === null || b === null) return false;
-  if (typeof a !== 'object') return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  const ka = Object.keys(a);
-  const kb = Object.keys(b);
-  if (ka.length !== kb.length) return false;
-  return ka.every((k) => deepEqual(a[k], b[k]));
-}
-
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const short = (v) => {
   const s = typeof v === 'string' ? v : JSON.stringify(v);
   return s && s.length > 300 ? `${s.slice(0, 300)}…` : s;
 };
 
-// Parse and validate an untrusted report file. Throws ReportError with a clear code/message.
+// First differing path between the rebuilt (expected) report and the loaded (actual) one, skipping
+// any dotted path in `ignore`. Returns { field, stored, recomputed } or null.
+function firstDiff(expected, actual, ignore, path = '') {
+  if (ignore.has(path)) return null;
+  if (expected === actual) return null;
+  const te = typeof expected;
+  if (te !== 'object' || te !== typeof actual || expected === null || actual === null
+      || Array.isArray(expected) !== Array.isArray(actual)) {
+    return { field: path || '(root)', stored: short(actual), recomputed: short(expected) };
+  }
+  const keys = [...Object.keys(expected)];
+  for (const k of Object.keys(actual)) if (!keys.includes(k)) keys.push(k);
+  for (const k of keys) {
+    const d = firstDiff(expected[k], actual[k], ignore, path ? `${path}.${k}` : k);
+    if (d) return d;
+  }
+  return null;
+}
+
+function result(kind, status, mismatch, cannotVerify, notes = []) {
+  return Object.freeze({
+    kind,
+    status, // 'reproduced' | 'mismatch' | 'nothing'
+    reproduced: status === 'reproduced',
+    mismatch: mismatch ?? null,
+    cannotVerify: Object.freeze(cannotVerify),
+    notes: Object.freeze(notes),
+  });
+}
+
 export function parseReport(text) {
   if (typeof text !== 'string') throw new ReportError('NOT_JSON', 'The report must be text.');
   if (text.length > MAX_REPORT_BYTES) throw new ReportError('TOO_LARGE', `The file is larger than ${MAX_REPORT_BYTES} bytes.`);
@@ -70,133 +91,130 @@ export function parseReport(text) {
   return { kind: audit ? 'audit' : 'batch', report: data };
 }
 
-async function checkTable(report) {
-  const recomputed = await tableFingerprint(report.decisionTable.text);
-  const stored = report.decisionTable.sha256;
-  if (recomputed !== stored) {
-    return { table: null, mismatch: { field: 'decisionTable.sha256', stored: short(stored), recomputed } };
-  }
-  let table;
+function parseStoredTable(report) {
   try {
-    table = parseTable(report.decisionTable.text);
+    return parseTable(report.decisionTable.text);
   } catch (e) {
     const where = e instanceof TableParseError ? ` (${e.code})` : '';
     throw new ReportError('BAD_TABLE', `The stored decision table does not parse${where}: ${e.message}`);
   }
-  return { table, mismatch: null };
 }
 
-function result(kind, mismatch, notes) {
-  return Object.freeze({ kind, reproduced: !mismatch, mismatch: mismatch ?? null, notes: Object.freeze(notes) });
+// For a "default" source, the stored table must be the shipped default. Returns a mismatch or null;
+// pushes a note to `cannotVerify` when the default text was not supplied.
+async function checkDefaultSource(report, fp, defaultTableText, cannotVerify) {
+  if (report.decisionTable.source !== 'default') return null;
+  if (typeof defaultTableText !== 'string') {
+    cannotVerify.push('whether a "default" table truly matches the shipped default (default text not available here)');
+    return null;
+  }
+  const dfp = await tableFingerprint(defaultTableText);
+  if (fp !== dfp) {
+    return { field: 'decisionTable.source', stored: 'default', recomputed: `custom — sha256 ${short(fp)} does not match the shipped default table` };
+  }
+  return null;
 }
 
-async function verifyAudit(report) {
-  const { table, mismatch } = await checkTable(report);
-  if (mismatch) return result('audit', mismatch, []);
+async function verifyAudit(report, defaultTableText) {
+  const cannotVerify = ['the report timestamps', 'your saved review'];
+  const fp = await tableFingerprint(report.decisionTable.text);
+  const table = parseStoredTable(report);
 
-  let legacy;
-  let modern;
+  const prov = await checkDefaultSource(report, fp, defaultTableText, cannotVerify);
+  if (prov) return result('audit', 'mismatch', prov, cannotVerify);
+
+  let analysis;
   try {
-    legacy = runLegacy(table, report.input);
-    modern = runModern(report.input);
+    analysis = analyze(table, report.input);
   } catch (e) {
-    const code = e instanceof InputError ? e.code : (e?.name ?? 'Error');
-    throw new ReportError('RECOMPUTE_FAILED', `Could not re-run the engines on the stored input (${code}): ${e.message}`);
+    throw new ReportError('RECOMPUTE_FAILED', `Could not re-run the engines on the stored input: ${e.message}`);
   }
-  const comparison = compareResults(legacy, modern);
-  const risk = assessRisk(legacy, modern, report.input);
-  const storedRisk = isObj(report.riskAssessment) ? report.riskAssessment : {};
+  if (analysis.error) {
+    throw new ReportError('RECOMPUTE_FAILED', `The stored input does not evaluate: ${analysis.error.message}`);
+  }
 
-  const checks = [
-    ['legacy.decision', report.results.legacy.decision, legacy.decision],
-    ['modern.decision', report.results.modern.decision, modern.decision],
-    ['comparison.status', report.comparison.status, comparison.status],
-    ['riskAssessment.amountAtRisk', storedRisk.amountAtRisk, risk.amountAtRisk],
-    ['riskAssessment.overLimitBy', storedRisk.overLimitBy, risk.overLimitBy],
-  ];
-  for (const [field, stored, recomputed] of checks) {
-    if (stored !== recomputed) return result('audit', { field, stored: short(stored), recomputed: short(recomputed) }, []);
-  }
-  if (!deepEqual(report.results.legacy.trace, legacy.trace)) {
-    return result('audit', { field: 'legacy.trace', stored: short(report.results.legacy.trace), recomputed: short(legacy.trace) }, []);
-  }
-  if (!deepEqual(report.results.modern.trace, modern.trace)) {
-    return result('audit', { field: 'modern.trace', stored: short(report.results.modern.trace), recomputed: short(modern.trace) }, []);
-  }
-  return result('audit', null, ['Timestamps and the human review are not part of this check.']);
+  const expected = buildAuditReport({
+    analysis,
+    review: EMPTY_REVIEW,
+    tableName: table.name,
+    tableSource: report.decisionTable.source,
+    tableText: report.decisionTable.text,
+    tableFingerprint: fp,
+  });
+  const ignore = new Set(['timestamp', 'analysisRunAt', 'review']);
+  const diff = firstDiff(expected, report, ignore);
+  return result('audit', diff ? 'mismatch' : 'reproduced', diff, cannotVerify);
 }
 
-async function verifyBatch(report) {
-  const { table, mismatch } = await checkTable(report);
-  if (mismatch) return result('batch', mismatch, []);
+async function verifyBatch(report, defaultTableText) {
+  const cannotVerify = ['the report timestamps', 'the input source', 'skipped rows (no stored input)'];
+  const fp = await tableFingerprint(report.decisionTable.text);
+  const table = parseStoredTable(report);
 
+  const prov = await checkDefaultSource(report, fp, defaultTableText, cannotVerify);
+  if (prov) return result('batch', 'mismatch', prov, cannotVerify);
+
+  if (report.results.length === 0) {
+    return result('batch', 'nothing', null, cannotVerify, ['The report has no result rows, so there is nothing to re-run.']);
+  }
+
+  const txs = [];
   let externalRows = 0;
-  let recomputedMatches = 0;
-  let recomputedTotalAtRisk = 0;
-
   for (let i = 0; i < report.results.length; i += 1) {
-    const row = report.results[i];
-    if (!isObj(row) || !isObj(row.input)) {
-      return result('batch', { field: `results[${i}].input`, stored: short(row && row.input), recomputed: '(an input object)' }, []);
+    const r = report.results[i];
+    if (!isObj(r) || !isObj(r.input)) {
+      return result('batch', 'mismatch', { field: `results.${i}.input`, stored: short(r && r.input), recomputed: '(an input object)' }, cannotVerify);
     }
-    let legacy;
-    try {
-      legacy = runLegacy(table, row.input);
-    } catch (e) {
-      const code = e instanceof InputError ? e.code : (e?.name ?? 'Error');
-      throw new ReportError('RECOMPUTE_FAILED', `Row ${i + 1}: could not re-run the engine on the stored input (${code}): ${e.message}`);
-    }
-    if (legacy.decision !== row.legacyDecision) {
-      return result('batch', { field: `results[${i}].legacyDecision`, stored: short(row.legacyDecision), recomputed: legacy.decision }, []);
-    }
-
-    const source = row.modernSource ?? 'demo-engine';
-    let modernDecision;
-    if (source === 'external') {
+    const src = r.modernSource ?? 'demo-engine';
+    if (src === 'external') {
       externalRows += 1;
-      modernDecision = row.modernDecision; // external decision is taken as given; not recomputable
-    } else {
-      modernDecision = runModern(row.input).decision;
-      if (modernDecision !== row.modernDecision) {
-        return result('batch', { field: `results[${i}].modernDecision`, stored: short(row.modernDecision), recomputed: modernDecision }, []);
+      if (r.modernDecision !== 'HOLD' && r.modernDecision !== 'SHIP') {
+        return result('batch', 'mismatch', { field: `results.${i}.modernDecision`, stored: short(r.modernDecision), recomputed: 'HOLD or SHIP' }, cannotVerify);
       }
+      txs.push({ ...r.input, externalDecision: r.modernDecision });
+    } else {
+      txs.push({ ...r.input });
     }
+  }
+  if (externalRows > 0) cannotVerify.push("an external system's own HOLD/SHIP decision");
 
-    const status = legacy.decision === modernDecision ? 'MATCH' : 'DISCREPANCY';
-    if (status !== row.status) {
-      return result('batch', { field: `results[${i}].status`, stored: short(row.status), recomputed: status }, []);
-    }
-    const amount = assessRisk(legacy, { decision: modernDecision }, row.input).amountAtRisk;
-    if (amount !== row.amountAtRisk) {
-      return result('batch', { field: `results[${i}].amountAtRisk`, stored: short(row.amountAtRisk), recomputed: amount }, []);
-    }
-    if (status === 'MATCH') recomputedMatches += 1;
-    recomputedTotalAtRisk += amount;
+  let batch;
+  try {
+    batch = runBatch(table, txs);
+  } catch (e) {
+    throw new ReportError('RECOMPUTE_FAILED', `Could not re-run the batch on the stored inputs: ${e.message}`);
+  }
+  if (batch.skipped.length > 0) {
+    const s = batch.skipped[0];
+    return result('batch', 'mismatch',
+      { field: `results.${s.index}.input`, stored: short(report.results[s.index] && report.results[s.index].input), recomputed: `a valid order (${s.reason})` },
+      cannotVerify);
   }
 
-  const t = report.totals;
-  const totalChecks = [
-    ['totals.count', t.count, report.results.length],
-    ['totals.matches', t.matches, recomputedMatches],
-    ['totals.discrepancies', t.discrepancies, report.results.length - recomputedMatches],
-    ['totals.totalAtRisk', t.totalAtRisk, recomputedTotalAtRisk],
-  ];
-  for (const [field, stored, recomputed] of totalChecks) {
-    if (stored !== recomputed) return result('batch', { field, stored: short(stored), recomputed: short(recomputed) }, []);
-  }
+  const expected = buildBatchReport({
+    batch: { ...batch, invalidRows: [] },
+    source: report.inputSource,
+    tableName: table.name,
+    tableSource: report.decisionTable.source,
+    tableText: report.decisionTable.text,
+    tableFingerprint: fp,
+  });
+  const ignore = new Set(['timestamp', 'inputSource', 'note', 'skipped', 'totals.skipped']);
+  const diff = firstDiff(expected, report, ignore);
+  if (diff) return result('batch', 'mismatch', diff, cannotVerify);
 
-  const notes = ['Timestamps are not part of this check.'];
-  if (externalRows > 0) {
-    notes.push(`${externalRows} external row${externalRows === 1 ? '' : 's'}: only the legacy decision and amount were recomputed — an external system's own decision is taken as recorded.`);
+  // skipped is ignored in the field compare (its rows cannot be re-run), but its count must be
+  // internally consistent with the reported skipped array.
+  const skippedLen = Array.isArray(report.skipped) ? report.skipped.length : 0;
+  if (report.totals.skipped !== skippedLen) {
+    return result('batch', 'mismatch', { field: 'totals.skipped', stored: short(report.totals.skipped), recomputed: skippedLen }, cannotVerify);
   }
-  const skipped = Array.isArray(report.skipped) ? report.skipped.length : 0;
-  if (skipped > 0) notes.push(`${skipped} skipped row${skipped === 1 ? '' : 's'} have no stored input and were not verified.`);
-  return result('batch', null, notes);
+  return result('batch', 'reproduced', null, cannotVerify);
 }
 
-export async function verifyReport(report) {
+export async function verifyReport(report, { defaultTableText } = {}) {
   if (!isObj(report)) throw new ReportError('NOT_OBJECT', 'The report must be an object.');
-  if (report.reportType === 'Decision Autopsy audit report' && report.schemaVersion === 3) return verifyAudit(report);
-  if (report.reportType === 'Decision Autopsy batch report' && report.schemaVersion === 2) return verifyBatch(report);
+  if (report.reportType === 'Decision Autopsy audit report' && report.schemaVersion === 3) return verifyAudit(report, defaultTableText);
+  if (report.reportType === 'Decision Autopsy batch report' && report.schemaVersion === 2) return verifyBatch(report, defaultTableText);
   throw new ReportError('UNSUPPORTED', 'Not a supported report (audit schema 3 or batch schema 2).');
 }

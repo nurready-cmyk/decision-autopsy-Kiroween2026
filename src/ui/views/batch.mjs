@@ -6,7 +6,7 @@ import { store, watch } from '../store.mjs';
 import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runBatch } from '../../batch.mjs';
-import { parseBatchCsv, batchTemplateCsv, looksSemicolonSeparated, MAX_CSV_BYTES } from '../../batch-csv.mjs';
+import { parseBatchCsv, batchTemplateCsv, looksSemicolonSeparated, MAX_CSV_BYTES, MAX_BATCH_ROWS } from '../../batch-csv.mjs';
 import { SAMPLE_BATCH } from '../../sample-batch.mjs';
 import { formatDollars, formatPercent } from '../format.mjs';
 import {
@@ -45,7 +45,8 @@ export function mountBatch(section) {
   const loadBtn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('download'), h('span', {}, 'Load sample batch'));
   const runBtn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('play'), h('span', {}, 'Run batch'));
   const fileInput = h('input', { type: 'file', accept: '.csv,text/csv,text/plain', class: 'sr-only', id: 'batch-file' });
-  const fileLabel = h('label', { class: 'btn btn-secondary', for: 'batch-file' }, icon('file'), h('span', {}, 'Choose CSV file'));
+  // Input nested in the label so keyboard focus shows a ring on the button (.file-btn:focus-within).
+  const fileLabel = h('label', { class: 'btn btn-secondary file-btn', for: 'batch-file' }, fileInput, icon('file'), h('span', {}, 'Choose CSV file'));
   const templateBtn = h('button', { type: 'button', class: 'btn btn-secondary' }, icon('download'), h('span', {}, 'Download template'));
   const body = h('div', { class: 'view-body' });
 
@@ -62,7 +63,7 @@ export function mountBatch(section) {
         + 'Optional 5th column externalDecision (HOLD or SHIP) checks your OWN system against the legacy table instead of the demo engine. '
         + 'Example: SO-2001, 100000, 92000, 15000 — or with your system: SO-2001, 100000, 92000, 15000, SHIP')),
     h('div', { class: 'form-actions' }, loadBtn, runBtn),
-    h('div', { class: 'form-actions' }, fileLabel, fileInput, templateBtn),
+    h('div', { class: 'form-actions' }, fileLabel, templateBtn),
     h('p', { class: 'field-hint' },
       'Choosing a CSV file reads it into the box above — in your browser only; nothing is uploaded. '
       + '“Download template” gives a starter file with the externalDecision column.'),
@@ -98,6 +99,11 @@ export function mountBatch(section) {
       let content = String(reader.result);
       if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1); // strip UTF-8 BOM
       if (content.trim() === '') { fileError('That file is empty.'); fileInput.value = ''; return; }
+      if (content.includes('\u0000')) {
+        fileError('This looks like a binary file (for example a spreadsheet like .xlsx). Please choose a plain-text CSV.');
+        fileInput.value = '';
+        return;
+      }
       if (looksSemicolonSeparated(content)) {
         fileError('This looks semicolon-separated. Please use commas or tabs — we do not guess decimal commas.');
         fileInput.value = '';
@@ -135,8 +141,16 @@ export function mountBatch(section) {
       fill(body, emptyBatchState());
       return;
     }
+    // Cap the number of orders run so the app never produces a report larger than the verifier
+    // accepts, and the page never locks up on a huge paste.
+    let capNote = '';
+    let toRun = records;
+    if (records.length > MAX_BATCH_ROWS) {
+      toRun = records.slice(0, MAX_BATCH_ROWS);
+      capNote = ` Only the first ${MAX_BATCH_ROWS.toLocaleString('en-US')} of ${records.length.toLocaleString('en-US')} orders were checked (cap).`;
+    }
     const source = textarea.value.trim() === sampleCsv() ? 'sample' : 'pasted';
-    batch = { ...runBatch(table, records), source, invalidRows };
+    batch = { ...runBatch(table, toRun), source, invalidRows };
     lastTable = table;
     const t = batch.totals;
     const skippedCount = invalidRows.length + batch.skipped.length;
@@ -145,7 +159,7 @@ export function mountBatch(section) {
     const skippedNote = skippedCount ? `, ${skippedCount} skipped` : '';
     const prefix = recomputed ? 'Recomputed for the updated table' : 'Batch complete';
     fill(runStatus, icon('checkCircle', { size: 16 }),
-      h('span', {}, `${prefix}: ${t.count} order${t.count === 1 ? '' : 's'} checked, ${changed}, ${formatDollars(t.totalAtRisk)} at risk${skippedNote}.`));
+      h('span', {}, `${prefix}: ${t.count} order${t.count === 1 ? '' : 's'} checked, ${changed}, ${formatDollars(t.totalAtRisk)} at risk${skippedNote}.${capNote}`));
     fill(body, dashboard(batch));
   }
 

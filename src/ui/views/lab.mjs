@@ -1,5 +1,5 @@
 // Test Lab: all shared cases through both real engines, in the browser.
-import { watch } from '../store.mjs';
+import { store, watch } from '../store.mjs';
 import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runTestSuite } from '../actions.mjs';
@@ -71,9 +71,15 @@ function expectationsNote(custom) {
 // the active table, the current analysis or localStorage.
 function verifyCard() {
   const fileInput = h('input', { type: 'file', accept: '.json,application/json', class: 'sr-only', id: 'verify-file' });
-  const chooseLabel = h('label', { class: 'btn btn-secondary', for: 'verify-file' }, icon('file'), h('span', {}, 'Choose report file (JSON)'));
+  // The input is nested inside the label so keyboard focus (which lands on the hidden input)
+  // shows a ring on the button via .file-btn:focus-within.
+  const chooseLabel = h('label', { class: 'btn btn-secondary file-btn', for: 'verify-file' }, fileInput, icon('file'), h('span', {}, 'Choose report file (JSON)'));
   const statusP = h('p', { class: 'run-status', 'aria-live': 'polite' });
   const resultBox = h('div', { class: 'verify-result' });
+
+  const cannotList = (res) => (res.cannotVerify.length
+    ? h('p', { class: 'field-hint' }, h('strong', {}, 'Not verified: '), h('span', {}, `${res.cannotVerify.join('; ')}.`))
+    : null);
 
   const showError = (msg) => {
     statusP.className = 'run-status is-error';
@@ -81,22 +87,25 @@ function verifyCard() {
     fill(resultBox);
   };
   const showResult = (kind, res) => {
+    const article = kind === 'audit' ? 'an' : 'a';
     statusP.className = 'run-status';
-    fill(statusP, icon('info', { size: 16 }), h('span', {}, `Checked a ${kind} report.`));
-    const noteList = res.notes.length
-      ? h('ul', { class: 'health-list' }, res.notes.map((n) => h('li', {}, n)))
-      : null;
-    if (res.reproduced) {
+    fill(statusP, icon('info', { size: 16 }), h('span', {}, `Checked ${article} ${kind} report.`));
+    if (res.status === 'reproduced') {
       fill(resultBox, notice('info', 'checkCircle',
-        h('p', {}, h('strong', {}, 'Reproduced: identical.'), h('span', {}, ' The stored inputs re-run to the stored results.')),
-        noteList));
+        h('p', {}, h('strong', {}, 'Reproduced: identical.'), h('span', {}, ' The stored table and inputs re-run to exactly the stored results.')),
+        cannotList(res)));
+    } else if (res.status === 'nothing') {
+      fill(resultBox, notice('warning', 'alert',
+        h('p', {}, h('strong', {}, 'Nothing to verify.'), h('span', {}, ' The report has no result rows to re-run.')),
+        cannotList(res)));
     } else {
       const m = res.mismatch;
       fill(resultBox, notice('warning', 'alert',
         h('p', {}, h('strong', {}, 'Not reproduced.'), h('span', {}, ` First difference at ${m.field}.`)),
         h('dl', { class: 'kv' },
           h('dt', {}, 'stored'), h('dd', {}, h('code', {}, String(m.stored))),
-          h('dt', {}, 'recomputed'), h('dd', {}, h('code', {}, String(m.recomputed))))));
+          h('dt', {}, 'recomputed'), h('dd', {}, h('code', {}, String(m.recomputed)))),
+        cannotList(res)));
     }
   };
 
@@ -109,7 +118,7 @@ function verifyCard() {
     reader.onload = async () => {
       try {
         const { kind, report } = parseReport(String(reader.result));
-        const res = await verifyReport(report);
+        const res = await verifyReport(report, { defaultTableText: store.get().defaultText });
         showResult(kind, res);
       } catch (e) {
         showError(e instanceof ReportError ? e.message : 'Unexpected error while verifying the report.');
@@ -122,10 +131,10 @@ function verifyCard() {
   return h('section', { class: 'card', 'aria-labelledby': 'verify-title' },
     h('div', { class: 'card-head' }, h('h3', { id: 'verify-title' }, 'Verify a downloaded report')),
     h('p', { class: 'card-lede' },
-      'Load an audit or batch report you downloaded here. It re-parses the decision table stored in the '
-      + 'report, recomputes its SHA-256, re-runs the engines on the stored inputs, and checks that the '
-      + 'decisions, traces, amounts and totals match — ignoring timestamps and your review.'),
-    h('div', { class: 'form-actions' }, chooseLabel, fileInput),
+      'Load an audit or batch report you downloaded here. It rebuilds the expected report from the '
+      + 'decision table and inputs stored in the file and compares every field (ignoring timestamps and '
+      + 'your review), recomputing the table SHA-256 and re-running the engines.'),
+    h('div', { class: 'form-actions' }, chooseLabel),
     statusP,
     resultBox,
     h('p', { class: 'field-hint' },

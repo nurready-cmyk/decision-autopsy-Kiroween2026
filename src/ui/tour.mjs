@@ -8,15 +8,15 @@ import { h, fill } from './dom.mjs';
 import { icon } from './icons.mjs';
 
 const STEPS = [
-  { route: 'analysis', title: 'Analysis',
+  { route: 'analysis', title: 'Analysis', target: '.verdict',
     body: 'Start here. One order runs through both engines; the verdict shows each decision, the money at risk and a one-line root cause. Edit any amount and it updates as you type.' },
-  { route: 'batch-check', title: 'Batch Check', run: true,
-    body: 'Run many orders at once to see how many decisions would change and how much money that puts at risk. The sample batch has been loaded and run for you.' },
-  { route: 'decision-table', title: 'Decision Table',
+  { route: 'batch-check', title: 'Batch Check', run: true, target: '.batch-dashboard',
+    body: 'Run many orders at once to see how many decisions would change and how much money that puts at risk.' },
+  { route: 'decision-table', title: 'Decision Table', target: '.sheet-figure',
     body: 'The legacy rules are read from a file and executed, with the matched rule highlighted. "Table health" checks the rules for gaps, overlaps and dead conditions.' },
-  { route: 'evidence', title: 'Evidence',
+  { route: 'evidence', title: 'Evidence', target: '.evidence-results',
     body: 'Exactly what each engine read, calculated and decided, side by side — recorded while it ran, never reconstructed.' },
-  { route: 'test-lab', title: 'Test Lab',
+  { route: 'test-lab', title: 'Test Lab', target: '#sweep-title',
     body: 'Every scenario through the real engines, a boundary sweep around the limit, and a tool to verify a downloaded report by re-running it.' },
 ];
 
@@ -44,20 +44,36 @@ export function mountTour() {
     fill(nextBtn, h('span', {}, last ? 'Finish' : 'Next'), last ? icon('checkCircle', { size: 15 }) : icon('arrowRight', { size: 14 }));
   };
 
+  function scrollToTarget(step) {
+    const el = (step.target && document.querySelector(step.target)) || document.getElementById(`h-${step.route}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function render() {
     const step = STEPS[index];
     if (location.hash !== `#/${step.route}`) location.hash = `#/${step.route}`;
     stepLabel.textContent = `Step ${index + 1} of ${STEPS.length}`;
     title.textContent = step.title;
-    bodyP.textContent = step.body;
+    let body = step.body;
+    if (step.run) {
+      // Decide what will happen BEFORE dispatching (the Batch view fills the box only if empty),
+      // so the sentence matches what actually ran.
+      const ta = document.getElementById('batch-input');
+      const ranSample = !ta || ta.value.trim() === '';
+      body += ranSample
+        ? ' The sample batch has been loaded and run for you.'
+        : ' Your own pasted orders have been run (your text was kept).';
+      window.dispatchEvent(new CustomEvent('tour:run-batch'));
+    }
+    bodyP.textContent = body;
     const custom = store.get().tableSource === 'custom';
     customNote.hidden = !custom;
     if (custom) customNote.textContent = 'A custom table is active, so the live numbers differ from the default demo.';
     backBtn.disabled = index === 0;
     setNextLabel();
-    if (step.run) window.dispatchEvent(new CustomEvent('tour:run-batch'));
-    // Move focus into the panel after the router has handled the hash change.
-    setTimeout(() => nextBtn.focus(), 0);
+    // After the router switches view and the batch (if any) renders, bring the described element
+    // above the panel, then move focus into the panel without undoing that scroll.
+    setTimeout(() => { scrollToTarget(step); nextBtn.focus({ preventScroll: true }); }, 60);
   }
 
   function open() {

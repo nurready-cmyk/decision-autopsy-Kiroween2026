@@ -13,6 +13,11 @@ const MONEY_COLS = ['creditLimit', 'outstandingBalance', 'shipmentValue'];
 // Upload size cap for a pasted/loaded CSV file (read locally; nothing is uploaded anywhere).
 export const MAX_CSV_BYTES = 1024 * 1024; // 1 MB
 
+// Cap on the number of orders a single batch run processes, so the app never produces a report
+// larger than the verifier accepts (and the page never locks up on a huge paste). The view caps
+// to this many rows and tells the user when it does.
+export const MAX_BATCH_ROWS = 10000;
+
 // A ready-to-use template: a header plus example rows, including the optional externalDecision
 // column (one empty, one SHIP, one HOLD). Designed to parse with zero invalid and zero skipped
 // rows (see the test).
