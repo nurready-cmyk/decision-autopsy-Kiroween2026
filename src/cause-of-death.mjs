@@ -74,7 +74,7 @@ function separateFits(fits) {
       const cover = pairs.filter(([i, j]) => fits[i].decide(p) !== fits[j].decide(p));
       if (cover.length > bestCover.length) { bestCover = cover; bestP = p; }
     }
-    if (!bestP || bestCover.length === 0) break; // all remaining pairs are inseparable
+    if (!bestP || bestCover.length === 0) break; // no probe in the pool separates the rest
     chosen.push(bestP);
     const covered = new Set(bestCover.map(([i, j]) => `${i},${j}`));
     pairs = pairs.filter(([i, j]) => !covered.has(`${i},${j}`));
