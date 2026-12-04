@@ -10,7 +10,7 @@
 
 **[🔆 Abrir la demo en vivo](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)** · [El problema](#-el-problema) · [Dinero en riesgo](#-cuánto-dinero-está-en-riesgo) · [Cómo funciona](#-cómo-funciona) · [La tabla revivida](#-la-tecnología-revivida-una-tabla-de-decisión-viva) · [Pruebas](#-compruébalo-tú-mismo) · [Hecho con Kiro](#-cómo-lo-construimos-con-kiro) · [Trabajemos juntos](#-trabajemos-juntos)
 
-Categoría: **Resurrection** &nbsp;·&nbsp; Estado: demo de hackathon (no es un producto terminado) &nbsp;·&nbsp; 137 pruebas pasan &nbsp;·&nbsp; Licencia MIT
+Categoría: **Resurrection** &nbsp;·&nbsp; Estado: demo de hackathon (no es un producto terminado) &nbsp;·&nbsp; 140 pruebas pasan &nbsp;·&nbsp; Licencia MIT
 
 ---
 
@@ -83,7 +83,7 @@ Luego abre **http://localhost:8000**. Sirve cualquier servidor de archivos está
 Ejecuta todo el conjunto de pruebas con:
 
 ```
-node --test        # 137 pruebas, el ejecutor integrado de Node, sin dependencias
+node --test        # 140 pruebas, el ejecutor integrado de Node, sin dependencias
 ```
 
 ## ⏱ Recorrido para el jurado en 60 segundos
@@ -98,7 +98,7 @@ node --test        # 137 pruebas, el ejecutor integrado de Node, sin dependencia
 
 ## 🧪 Compruébalo tú mismo
 
-No te pedimos que confíes en nuestra palabra. Un **Test Lab** integrado ejecuta cada escenario con los motores reales, directamente en tu navegador, más un barrido determinista de 1.000 pedidos junto al límite que reporta el contraejemplo más pequeño, de un céntimo por encima — y 137 pruebas automáticas respaldan la lógica. La página Decision Table también ejecuta una **comprobación lógica** de las reglas (reglas inalcanzables, huecos hacia ELSE, conflictos ocultos por el orden, condiciones muertas), y puedes **verificar cualquier informe** que hayas descargado volviéndolo a cargar: re-ejecuta los motores sobre la tabla y las entradas guardadas en el propio informe y te dice si se reproduce.
+No te pedimos que confíes en nuestra palabra. Un **Test Lab** integrado ejecuta cada escenario con los motores reales, directamente en tu navegador, más un barrido determinista de 1.000 pedidos junto al límite que reporta el contraejemplo más pequeño, de un céntimo por encima — y 140 pruebas automáticas respaldan la lógica. La página Decision Table también ejecuta una **comprobación lógica** de las reglas (reglas inalcanzables, huecos hacia ELSE, conflictos ocultos por el orden, condiciones muertas), y puedes **verificar cualquier informe** que hayas descargado volviéndolo a cargar: re-ejecuta los motores sobre la tabla y las entradas guardadas en el propio informe y te dice si se reproduce.
 
 ![El panel del Test Lab: pass/fail, match/discrepancy y la tasa de paridad](docs/screenshots/test-lab.png)
 
@@ -135,7 +135,7 @@ Verificación de decisiones de negocio · modernización de sistemas heredados �
 HTML, CSS, JavaScript puro (módulos ES), ejecutor de pruebas integrado de Node.js, localStorage del navegador. Sin frameworks, sin servidor, sin base de datos, sin IA externa. Funciona como sitio estático en GitHub Pages.
 
 ```
-node --test     # ejecutar todo el conjunto de pruebas (137 pruebas)
+node --test     # ejecutar todo el conjunto de pruebas (140 pruebas)
 ```
 
 ### Estado

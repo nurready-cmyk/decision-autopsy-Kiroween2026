@@ -7,7 +7,7 @@ import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runBatch } from '../../batch.mjs';
 import { parseBatchCsv, batchTemplateCsv, looksSemicolonSeparated, MAX_CSV_BYTES, MAX_BATCH_ROWS } from '../../batch-csv.mjs';
-import { SAMPLE_BATCH } from '../../sample-batch.mjs';
+import { SAMPLE_BATCH, sampleBatchCsv } from '../../sample-batch.mjs';
 import { formatDollars, formatPercent } from '../format.mjs';
 import {
   viewHeader, loadingState, tableErrorState, statusPill, decisionLabel, emptyState, notice,
@@ -15,21 +15,9 @@ import {
 import { parityDonut } from '../charts.mjs';
 import { buildBatchReport, batchReportFileName, downloadJSON, downloadFile } from '../report.mjs';
 
-// cents -> plain dollar text with no grouping ("100000" or "100000.50"), for the CSV textarea.
-function centsToDollarText(cents) {
-  const whole = Math.trunc(cents / 100);
-  const frac = cents % 100;
-  return frac ? `${whole}.${String(frac).padStart(2, '0')}` : String(whole);
-}
-
-// The sample batch rendered as pasteable CSV rows (amounts in dollars).
-function sampleCsv() {
-  return SAMPLE_BATCH
-    .map((o) => [o.transactionId, centsToDollarText(o.creditLimit), centsToDollarText(o.outstandingBalance), centsToDollarText(o.shipmentValue)].join(', '))
-    .join('\n');
-}
-
-// CSV tokenizing and structural validation live in the shared, tested src/batch-csv.mjs module.
+// The sample CSV text and CSV tokenizing/validation live in shared, tested pure modules
+// (src/sample-batch.mjs, src/batch-csv.mjs); this view only wires them to the DOM.
+const sampleCsv = sampleBatchCsv;
 
 export function mountBatch(section) {
   section.append(viewHeader('batch-check', 'Batch Check',

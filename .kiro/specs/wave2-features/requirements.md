@@ -82,10 +82,10 @@ E2. Every README test-count claim SHALL match the number printed by `node --test
 ## Fixes (round 2)
 
 F1 (B). Verification SHALL rebuild the expected report from the stored table and inputs using the
-   real report builders and compare EVERY field except an ignore list (timestamp, analysisRunAt,
-   review, inputSource, the skipped array, the boilerplate note). Edits to `explanation`,
-   `comparison.differences`, `decisionTable.name`, `totals.parityRate` or `totals.skipped` SHALL
-   therefore be caught.
+   real report builders and compare EVERY field except an ignore list (timestamps, the review, the
+   input source, and the skipped array). The boilerplate `note` IS compared (it is a constant from
+   the builder). Edits to `explanation`, `comparison.differences`, `decisionTable.name`,
+   `totals.parityRate`, `totals.skipped` or `note` SHALL therefore be caught.
 F2 (B). WHEN a batch report has no result rows, the outcome SHALL be "nothing to verify", not
    "identical".
 F3 (B). `totals.skipped` SHALL equal `skipped.length`; an external row's `modernDecision` SHALL be

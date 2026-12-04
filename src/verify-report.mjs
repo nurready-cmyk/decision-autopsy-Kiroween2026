@@ -199,7 +199,8 @@ async function verifyBatch(report, defaultTableText) {
     tableText: report.decisionTable.text,
     tableFingerprint: fp,
   });
-  const ignore = new Set(['timestamp', 'inputSource', 'note', 'skipped', 'totals.skipped']);
+  // `note` is a constant produced by buildBatchReport, so it IS compared (a replaced note is caught).
+  const ignore = new Set(['timestamp', 'inputSource', 'skipped', 'totals.skipped']);
   const diff = firstDiff(expected, report, ignore);
   if (diff) return result('batch', 'mismatch', diff, cannotVerify);
 

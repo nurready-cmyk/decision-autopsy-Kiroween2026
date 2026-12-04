@@ -6,6 +6,7 @@
 import { store } from './store.mjs';
 import { h, fill } from './dom.mjs';
 import { icon } from './icons.mjs';
+import { isSampleBatchText } from '../sample-batch.mjs';
 
 const STEPS = [
   { route: 'analysis', title: 'Analysis', target: '.verdict',
@@ -56,12 +57,12 @@ export function mountTour() {
     title.textContent = step.title;
     let body = step.body;
     if (step.run) {
-      // Decide what will happen BEFORE dispatching (the Batch view fills the box only if empty),
-      // so the sentence matches what actually ran.
+      // Decide what will run BEFORE dispatching: the Batch view runs the sample when the box is
+      // empty OR already holds the sample (e.g. a previous tour run left it there); otherwise it
+      // runs the user's own text. Match the sentence to that.
       const ta = document.getElementById('batch-input');
-      const ranSample = !ta || ta.value.trim() === '';
-      body += ranSample
-        ? ' The sample batch has been loaded and run for you.'
+      body += isSampleBatchText(ta ? ta.value : '')
+        ? ' The sample batch has been run for you.'
         : ' Your own pasted orders have been run (your text was kept).';
       window.dispatchEvent(new CustomEvent('tour:run-batch'));
     }

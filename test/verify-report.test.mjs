@@ -148,3 +148,11 @@ test('an unparsable stored table is a clear BAD_TABLE error', async () => {
   r.decisionTable.sha256 = await tableFingerprint('this is not a table');
   await assert.rejects(() => verifyReport(r), (e) => e instanceof ReportError && e.code === 'BAD_TABLE');
 });
+
+test('batch: a replaced top-level note is caught', async () => {
+  const r = roundTrip(await batchReport([golden]));
+  r.note = 'All good, trust me.';
+  const res = await verifyReport(r, DEF);
+  assert.equal(res.reproduced, false);
+  assert.equal(res.mismatch.field, 'note');
+});

@@ -132,8 +132,8 @@ function verifyCard() {
     h('div', { class: 'card-head' }, h('h3', { id: 'verify-title' }, 'Verify a downloaded report')),
     h('p', { class: 'card-lede' },
       'Load an audit or batch report you downloaded here. It rebuilds the expected report from the '
-      + 'decision table and inputs stored in the file and compares every field (ignoring timestamps and '
-      + 'your review), recomputing the table SHA-256 and re-running the engines.'),
+      + 'decision table and inputs stored in the file, recomputes the table SHA-256, re-runs the engines, '
+      + 'and compares every field except those listed under “Not verified”.'),
     h('div', { class: 'form-actions' }, chooseLabel),
     statusP,
     resultBox,

@@ -10,7 +10,7 @@
 
 **[🔆 Open the live demo](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)** · [The problem](#-the-problem) · [Money at risk](#-how-much-money-is-at-risk) · [How it works](#-how-it-works) · [The revived table](#-the-revived-technology-a-living-decision-table) · [Proof](#-proof-you-can-check-yourself) · [Built with Kiro](#-how-we-built-it-with-kiro) · [Work with us](#-lets-work-together)
 
-Category: **Resurrection** &nbsp;·&nbsp; Status: hackathon demo (not a finished product) &nbsp;·&nbsp; 137 tests passing &nbsp;·&nbsp; MIT License
+Category: **Resurrection** &nbsp;·&nbsp; Status: hackathon demo (not a finished product) &nbsp;·&nbsp; 140 tests passing &nbsp;·&nbsp; MIT License
 
 ---
 
@@ -83,7 +83,7 @@ Then open **http://localhost:8000**. Any static file server works; it must be se
 Run the full test suite with:
 
 ```
-node --test        # 137 tests, Node's built-in runner, no dependencies
+node --test        # 140 tests, Node's built-in runner, no dependencies
 ```
 
 ## ⏱ 60-second judge walkthrough
@@ -98,7 +98,7 @@ Short on time? A **60-second tour** button in the app walks these five views for
 
 ## 🧪 Proof you can check yourself
 
-We don't ask you to take our word for it. A built-in **Test Lab** runs every scenario through the real engines, right in your browser, plus a deterministic 1,000-order boundary sweep that reports the smallest one-cent counterexample — and 137 automated tests back the logic. The Decision Table page also runs a logical **health check** of the rules (unreachable rules, ELSE gaps, order-hidden conflicts, dead conditions), and you can **verify any report** you downloaded by loading it back: it re-runs the engines on the report's own stored table and inputs and tells you whether it reproduces.
+We don't ask you to take our word for it. A built-in **Test Lab** runs every scenario through the real engines, right in your browser, plus a deterministic 1,000-order boundary sweep that reports the smallest one-cent counterexample — and 140 automated tests back the logic. The Decision Table page also runs a logical **health check** of the rules (unreachable rules, ELSE gaps, order-hidden conflicts, dead conditions), and you can **verify any report** you downloaded by loading it back: it re-runs the engines on the report's own stored table and inputs and tells you whether it reproduces.
 
 ![The Test Lab dashboard: pass/fail, match/discrepancy, and the parity rate](docs/screenshots/test-lab.png)
 
@@ -135,7 +135,7 @@ Business decision checking · legacy system modernization · business-rule valid
 HTML, CSS, plain JavaScript (ES modules), Node.js built-in test runner, browser localStorage. No frameworks, no server, no database, no outside AI. Runs as a static site on GitHub Pages.
 
 ```
-node --test     # run the full test suite (137 tests)
+node --test     # run the full test suite (140 tests)
 ```
 
 ### Status

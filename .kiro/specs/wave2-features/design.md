@@ -77,8 +77,9 @@ scripts or `innerHTML`; all text via `textContent`. File reading is local only (
 - `verifyReport(report, { defaultTableText } = {})`: parse the stored table, recompute SHA-256, then
   REBUILD the expected report with `buildAuditReport`/`buildBatchReport` from the stored table + inputs
   (batch: reconstruct transactions from `results`, validating each external `modernDecision` is
-  HOLD/SHIP) and deep-compare for the first differing path, ignoring `[timestamp, analysisRunAt,
-  review, inputSource, skipped, totals.skipped, note]`. Separately assert `totals.skipped ===
+  HOLD/SHIP) and deep-compare for the first differing path. Audit ignores `[timestamp,
+  analysisRunAt, review]`; batch ignores `[timestamp, inputSource, skipped, totals.skipped]` — the
+  constant `note` IS compared. Separately assert `totals.skipped ===
   skipped.length`, and for a `default` source assert `sha256 === tableFingerprint(defaultTableText)`.
   Empty `results` → `status: 'nothing'`. The result gains `status` ('reproduced'|'mismatch'|'nothing')
   and `cannotVerify` (phrases for the UI). `MAX_REPORT_BYTES` raised to 8 MB.
