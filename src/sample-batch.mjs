@@ -83,3 +83,18 @@ export function isSampleBatchText(text) {
   const t = String(text ?? '').trim();
   return t === '' || t === sampleBatchCsv().trim();
 }
+
+// A short batch from a FAULTY external system that ignores the shipment value, with its own
+// HOLD/SHIP decision in the 5th column. The decisions are exactly what an "ignores shipment"
+// system outputs, so only that candidate explains all of them (see the cause-of-death tests).
+export function faultyExternalSampleCsv() {
+  return [
+    'transactionId, creditLimit, outstandingBalance, shipmentValue, externalDecision',
+    'SO-F1, 100000, 40000, 25000, SHIP',
+    'SO-F2, 100000, 92000, 15000, SHIP',
+    'SO-F3, 50000, 60000, 10000, HOLD',
+    'SO-F4, 200000, 180000, 50000, SHIP',
+    'SO-F5, 30000, 35000, 5000, HOLD',
+    'SO-F6, 75000, 70000, 12500, SHIP',
+  ].join('\n');
+}
