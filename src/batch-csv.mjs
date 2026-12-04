@@ -10,6 +10,37 @@ import { dollarsToCents } from './input.mjs';
 
 const MONEY_COLS = ['creditLimit', 'outstandingBalance', 'shipmentValue'];
 
+// Upload size cap for a pasted/loaded CSV file (read locally; nothing is uploaded anywhere).
+export const MAX_CSV_BYTES = 1024 * 1024; // 1 MB
+
+// Cap on the number of orders a single batch run processes, so the app never produces a report
+// larger than the verifier accepts (and the page never locks up on a huge paste). The view caps
+// to this many rows and tells the user when it does.
+export const MAX_BATCH_ROWS = 10000;
+
+// A ready-to-use template: a header plus example rows, including the optional externalDecision
+// column (one empty, one SHIP, one HOLD). Designed to parse with zero invalid and zero skipped
+// rows (see the test).
+export function batchTemplateCsv() {
+  return [
+    'transactionId,creditLimit,outstandingBalance,shipmentValue,externalDecision',
+    'SO-1001,100000,40000,25000,',
+    'SO-2001,100000,92000,15000,SHIP',
+    'SO-3001,50000,60000,10000,HOLD',
+    '',
+  ].join('\n');
+}
+
+// Heuristic: does the first data line look semicolon-separated? True only when it does NOT split
+// into multiple cells by comma/tab but does by ';'. Used to warn instead of guessing decimal
+// commas (we never reinterpret ',' as a decimal point).
+export function looksSemicolonSeparated(text) {
+  const firstLine = String(text).split(/\r?\n/).find((l) => l.trim() !== '');
+  if (!firstLine) return false;
+  if (splitCells(firstLine).length > 1) return false;
+  return firstLine.split(';').length > 2;
+}
+
 // Split one line into trimmed cells, honouring quotes and the chosen delimiter.
 export function splitCells(line) {
   const delimiter = line.includes('\t') ? '\t' : ',';

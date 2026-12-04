@@ -4,8 +4,9 @@ import { watch } from '../store.mjs';
 import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { applyLegacyTable, resetLegacyTable } from '../actions.mjs';
+import { analyzeTableHealth } from '../../table-health.mjs';
 import { formatCents, humanizeExpression, withValues } from '../format.mjs';
-import { viewHeader, emptyState, loadingState, tableErrorState, decisionLabel, boolChip } from '../components.mjs';
+import { viewHeader, emptyState, loadingState, tableErrorState, decisionLabel, boolChip, notice } from '../components.mjs';
 
 export function mountDecisionTable(section) {
   section.append(viewHeader('decision-table', 'Decision Table',
@@ -22,6 +23,7 @@ export function mountDecisionTable(section) {
     return fill(body,
       h('div', { class: 'table-intro' }, howToRead(s.table), latestRun(analysis)),
       sheet(s.table, s.tableText, analysis),
+      tableHealthCard(s.table),
       h('details', { class: 'disclosure' },
         h('summary', {}, icon('chevron', { size: 16, className: 'disclosure-chevron' }), h('span', {}, 'View the source file (data/credit-hold.dtable)')),
         h('div', { class: 'disclosure-body' }, h('pre', { class: 'source' }, s.tableText))));
@@ -158,6 +160,67 @@ function latestRun(a) {
     h('p', { class: 'run-result' }, icon('checkCircle', { size: 18 }),
       h('span', {}, `Rule ${t.matchedRule} applied`), icon('arrowRight', { size: 14 }), decisionLabel(t.action)),
     h('a', { class: 'text-link', href: '#/evidence' }, 'Compare with the modern engine', icon('arrowRight', { size: 14 })));
+}
+
+// --- table health (logical check) ------------------------------------------
+// Enumerates every Y/N combination of the conditions (pure src/table-health.mjs) and reports
+// unreachable rules, ELSE fall-throughs, order-hidden overlaps and conditions that never matter.
+function describeAssignment(assignment, condText) {
+  return assignment.map((a) => `${condText(a.id)} = ${a.value === 'Y' ? 'Yes' : 'No'}`).join(', ');
+}
+
+function healthSection(titleText, items, okText) {
+  if (!items.length) {
+    return h('div', { class: 'health-item is-ok' }, icon('checkCircle', { size: 15 }), h('span', {}, okText));
+  }
+  return h('div', { class: 'health-item is-flag' },
+    h('p', { class: 'health-head' }, icon('alert', { size: 15 }), h('span', {}, titleText)),
+    h('ul', { class: 'health-list' }, items.map((it) => h('li', {}, it))));
+}
+
+function tableHealthCard(table) {
+  const health = analyzeTableHealth(table);
+  const head = h('div', { class: 'card-head' },
+    h('h3', { id: 'health-title' }, 'Table health'),
+    h('p', { class: 'card-meta' }, health.capped
+      ? `${health.conditionCount} conditions`
+      : `${health.conditionCount} condition${health.conditionCount === 1 ? '' : 's'} · ${health.combinations} combinations`));
+  const caveat = h('p', { class: 'field-hint' },
+    'A logical check over every Yes/No combination of the conditions — not an arithmetic one. '
+    + 'Some combinations may be impossible for real amounts (for example, a balance over the limit '
+    + 'always puts exposure over the limit too).');
+
+  if (health.capped) {
+    return h('section', { class: 'card table-health', 'aria-labelledby': 'health-title' }, head, caveat,
+      notice('warning', 'alert', h('p', {},
+        `This table has ${health.conditionCount} conditions, above the ${health.maxConditions}-condition limit for the logical check, so it was not enumerated.`)));
+  }
+
+  const condMap = new Map(table.conditions.map((c) => [c.id, humanizeExpression(c.expression)]));
+  const condText = (id) => condMap.get(id) ?? id;
+  const elseRule = table.rules.find((r) => r.isElse);
+  const elseAction = elseRule ? elseRule.action : '—';
+
+  const unreachable = health.unreachableRules.map((id) => {
+    const rule = table.rules.find((r) => r.id === id);
+    return h('span', {}, h('code', {}, id), ` never applies — an earlier rule always fires first (its action would be ${rule.action}).`);
+  });
+  const elseItems = health.elseCombinations.map((c) =>
+    h('span', {}, `${describeAssignment(c.assignment, condText)} → falls to ELSE (${elseAction}).`));
+  const overlapItems = health.overlaps.map((o) => h('span', {},
+    `${describeAssignment(o.assignment, condText)} → matched by ${o.rules.join(' and ')}: `,
+    o.actionsDiffer
+      ? h('strong', {}, `actions differ (${[...new Set(o.actions)].join(' vs ')}) — a conflict hidden by rule order.`)
+      : `same action (${o.actions[0]}).`));
+  const irrelevantItems = health.irrelevantConditions.map((id) =>
+    h('span', {}, h('code', {}, id), ` (${condText(id)}) never changes the resulting action.`));
+
+  return h('section', { class: 'card table-health', 'aria-labelledby': 'health-title' },
+    head, caveat,
+    healthSection('Rules that never fire', unreachable, 'Every rule can fire — none is unreachable.'),
+    healthSection('Combinations that fall to ELSE', elseItems, 'No combination falls through to ELSE.'),
+    healthSection('Combinations matched by more than one rule', overlapItems, 'No combination is matched by more than one rule.'),
+    healthSection('Conditions that never change the action', irrelevantItems, 'Every condition can change the action.'));
 }
 
 // --- printed sheet ---------------------------------------------------------

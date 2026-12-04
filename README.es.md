@@ -10,7 +10,7 @@
 
 **[🔆 Abrir la demo en vivo](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)** · [El problema](#-el-problema) · [Dinero en riesgo](#-cuánto-dinero-está-en-riesgo) · [Cómo funciona](#-cómo-funciona) · [La tabla revivida](#-la-tecnología-revivida-una-tabla-de-decisión-viva) · [Pruebas](#-compruébalo-tú-mismo) · [Hecho con Kiro](#-cómo-lo-construimos-con-kiro) · [Trabajemos juntos](#-trabajemos-juntos)
 
-Categoría: **Resurrection** &nbsp;·&nbsp; Estado: demo de hackathon (no es un producto terminado) &nbsp;·&nbsp; 113 pruebas pasan &nbsp;·&nbsp; Licencia MIT
+Categoría: **Resurrection** &nbsp;·&nbsp; Estado: demo de hackathon (no es un producto terminado) &nbsp;·&nbsp; 140 pruebas pasan &nbsp;·&nbsp; Licencia MIT
 
 ---
 
@@ -37,7 +37,7 @@ Nada falló. No apareció ningún error. El sistema nuevo simplemente, con total
 
 ## 💸 Cuánto dinero está en riesgo
 
-Una decisión equivocada es un problema. Cientos de ellas son un desastre. **Batch Check** procesa un lote entero de pedidos por ambos sistemas a la vez y muestra el resultado de negocio en números claros: cuántas decisiones cambiarían y **cuánto dinero pone eso en riesgo**.
+Una decisión equivocada es un problema. Cientos de ellas son un desastre. **Batch Check** procesa un lote entero de pedidos por ambos sistemas a la vez y muestra el resultado de negocio en números claros: cuántas decisiones cambiarían y **cuánto dinero pone eso en riesgo**. Pega los pedidos, **elige un archivo CSV** (se lee en tu navegador — no se sube nada) o **descarga una plantilla**; una quinta columna opcional comprueba la decisión de tu propio sistema contra la tabla heredada.
 
 ![Batch Check: 24 pedidos, 5 decisiones cambiarían, $92,500 en riesgo](docs/screenshots/batch-check.png)
 
@@ -83,10 +83,12 @@ Luego abre **http://localhost:8000**. Sirve cualquier servidor de archivos está
 Ejecuta todo el conjunto de pruebas con:
 
 ```
-node --test        # 113 pruebas, el ejecutor integrado de Node, sin dependencias
+node --test        # 140 pruebas, el ejecutor integrado de Node, sin dependencias
 ```
 
 ## ⏱ Recorrido para el jurado en 60 segundos
+
+¿Con poco tiempo? Un botón de **tour de 60 segundos** en la app recorre estas cinco vistas por ti. O hazlo a mano:
 
 1. **Analysis** abre con el escenario GOLDEN: heredado **RETENER**, moderno **ENVIAR**, **$15,000 en riesgo**, con una causa raíz de una línea en lenguaje claro arriba. Cambia cualquier importe — el veredicto se actualiza mientras escribes.
 2. **Batch Check → Load sample batch → Run batch:** 24 pedidos, 5 decisiones cambian, **$92,500 en riesgo**. Añade una 5.ª columna (`HOLD` o `SHIP`) para comprobar *tu propio* sistema contra la tabla heredada en lugar del motor de demostración.
@@ -96,7 +98,7 @@ node --test        # 113 pruebas, el ejecutor integrado de Node, sin dependencia
 
 ## 🧪 Compruébalo tú mismo
 
-No te pedimos que confíes en nuestra palabra. Un **Test Lab** integrado ejecuta cada escenario con los motores reales, directamente en tu navegador, más un barrido determinista de 1.000 pedidos junto al límite que reporta el contraejemplo más pequeño, de un céntimo por encima — y 113 pruebas automáticas respaldan la lógica.
+No te pedimos que confíes en nuestra palabra. Un **Test Lab** integrado ejecuta cada escenario con los motores reales, directamente en tu navegador, más un barrido determinista de 1.000 pedidos junto al límite que reporta el contraejemplo más pequeño, de un céntimo por encima — y 140 pruebas automáticas respaldan la lógica. La página Decision Table también ejecuta una **comprobación lógica** de las reglas (reglas inalcanzables, huecos hacia ELSE, conflictos ocultos por el orden, condiciones muertas), y puedes **verificar cualquier informe** que hayas descargado volviéndolo a cargar: re-ejecuta los motores sobre la tabla y las entradas guardadas en el propio informe y te dice si se reproduce.
 
 ![El panel del Test Lab: pass/fail, match/discrepancy y la tasa de paridad](docs/screenshots/test-lab.png)
 
@@ -108,6 +110,7 @@ Solo lo que está en el repositorio — cada punto enlaza a archivos que puedes 
 
 - **Primero el motor, luego la especificación.** El analizador, los dos motores, la comparación y la evidencia se construyeron y probaron primero; después Kiro escribió la especificación *a partir de esa arquitectura real* — [requisitos](.kiro/specs/decision-autopsy/requirements.md), [diseño](.kiro/specs/decision-autopsy/design.md), [tareas](.kiro/specs/decision-autopsy/tasks.md) en [`.kiro/specs/decision-autopsy/`](.kiro/specs/decision-autopsy/).
 - **La ronda de correcciones fue primero la especificación.** Para la ronda de correcciones previa al envío, la especificación de arreglos con criterios de aceptación en estilo EARS se escribió *antes* de los arreglos, en [`.kiro/specs/stage1-hardening/`](.kiro/specs/stage1-hardening/).
+- **La siguiente ronda de funciones, también.** [`.kiro/specs/wave2-features/`](.kiro/specs/wave2-features/) (comprobación de la tabla, verificación de informes, el tour, carga de CSV) se confirmó en su propio commit *antes* del código de esas funciones — el historial de git muestra primero el commit de la especificación.
 - **El steering mantiene la coherencia.** [`.kiro/steering/product.md`](.kiro/steering/product.md) fija las reglas de negocio; [`.kiro/steering/tech.md`](.kiro/steering/tech.md) fija las restricciones (módulos ES puros, sin dependencias ni `package.json`, código de negocio que corre tanto en Node como en el navegador).
 
 Describimos solo lo que está en el repositorio. Revivimos la *idea* de la tabla de decisión de texto plano; no ejecutamos COBOL histórico auténtico. El defecto de migración en el motor moderno es deliberado — es precisamente lo que el producto está hecho para detectar.
@@ -132,7 +135,7 @@ Verificación de decisiones de negocio · modernización de sistemas heredados �
 HTML, CSS, JavaScript puro (módulos ES), ejecutor de pruebas integrado de Node.js, localStorage del navegador. Sin frameworks, sin servidor, sin base de datos, sin IA externa. Funciona como sitio estático en GitHub Pages.
 
 ```
-node --test     # ejecutar todo el conjunto de pruebas (113 pruebas)
+node --test     # ejecutar todo el conjunto de pruebas (140 pruebas)
 ```
 
 ### Estado

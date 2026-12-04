@@ -105,8 +105,8 @@ export function reportFileName(report) {
   return `decision-autopsy-${id}-${stamp}.json`;
 }
 
-export function downloadJSON(filename, data) {
-  const blob = new Blob([`${JSON.stringify(data, null, 2)}\n`], { type: 'application/json' });
+export function downloadFile(filename, text, type) {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -116,4 +116,8 @@ export function downloadJSON(filename, data) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export function downloadJSON(filename, data) {
+  downloadFile(filename, `${JSON.stringify(data, null, 2)}\n`, 'application/json');
 }

@@ -1,9 +1,10 @@
 // Test Lab: all shared cases through both real engines, in the browser.
-import { watch } from '../store.mjs';
+import { store, watch } from '../store.mjs';
 import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runTestSuite } from '../actions.mjs';
 import { boundarySweep } from '../../boundary.mjs';
+import { parseReport, verifyReport, ReportError, MAX_REPORT_BYTES } from '../../verify-report.mjs';
 import { formatCents, formatDollars, fieldLabel, formatPercent, formatTime, formatRaw } from '../format.mjs';
 import { viewHeader, loadingState, tableErrorState, statusPill, decisionLabel, notice } from '../components.mjs';
 import { parityDonut } from '../charts.mjs';
@@ -31,7 +32,9 @@ export function mountLab(section) {
         h('strong', {}, 'PASS'), ' = engine behaved as specified; ', h('strong', {}, 'DISCREPANCY'), ' = engines disagree.')),
     runStatus);
   const body = h('div', { class: 'view-body' });
-  section.append(toolbar, body);
+  // The verify card manages its own state and must survive suite/table re-renders, so it lives
+  // outside the watch-managed body.
+  section.append(toolbar, body, verifyCard());
 
   watch((s) => [s.tableStatus, s.suite, s.tableSource, s.table], (s) => {
     runBtn.disabled = s.tableStatus !== 'ready';
@@ -61,6 +64,83 @@ function expectationsNote(custom) {
     h('p', {}, h('strong', {}, 'Reading the “modern” column: '),
       h('span', {}, 'the modern engine reproduces a deliberate migration defect, so its expected value is the '
         + 'KNOWN DEFECT decision. A PASS there means the defect behaved as documented — not that the decision is correct.')));
+}
+
+// Verify a downloaded report by re-running it (pure src/verify-report.mjs). Reading the file is
+// local only (FileReader) — nothing is uploaded, and verification never touches the store,
+// the active table, the current analysis or localStorage.
+function verifyCard() {
+  const fileInput = h('input', { type: 'file', accept: '.json,application/json', class: 'sr-only', id: 'verify-file' });
+  // The input is nested inside the label so keyboard focus (which lands on the hidden input)
+  // shows a ring on the button via .file-btn:focus-within.
+  const chooseLabel = h('label', { class: 'btn btn-secondary file-btn', for: 'verify-file' }, fileInput, icon('file'), h('span', {}, 'Choose report file (JSON)'));
+  const statusP = h('p', { class: 'run-status', 'aria-live': 'polite' });
+  const resultBox = h('div', { class: 'verify-result' });
+
+  const cannotList = (res) => (res.cannotVerify.length
+    ? h('p', { class: 'field-hint' }, h('strong', {}, 'Not verified: '), h('span', {}, `${res.cannotVerify.join('; ')}.`))
+    : null);
+
+  const showError = (msg) => {
+    statusP.className = 'run-status is-error';
+    fill(statusP, icon('alert', { size: 16 }), h('span', {}, msg));
+    fill(resultBox);
+  };
+  const showResult = (kind, res) => {
+    const article = kind === 'audit' ? 'an' : 'a';
+    statusP.className = 'run-status';
+    fill(statusP, icon('info', { size: 16 }), h('span', {}, `Checked ${article} ${kind} report.`));
+    if (res.status === 'reproduced') {
+      fill(resultBox, notice('info', 'checkCircle',
+        h('p', {}, h('strong', {}, 'Reproduced: identical.'), h('span', {}, ' The stored table and inputs re-run to exactly the stored results.')),
+        cannotList(res)));
+    } else if (res.status === 'nothing') {
+      fill(resultBox, notice('warning', 'alert',
+        h('p', {}, h('strong', {}, 'Nothing to verify.'), h('span', {}, ' The report has no result rows to re-run.')),
+        cannotList(res)));
+    } else {
+      const m = res.mismatch;
+      fill(resultBox, notice('warning', 'alert',
+        h('p', {}, h('strong', {}, 'Not reproduced.'), h('span', {}, ` First difference at ${m.field}.`)),
+        h('dl', { class: 'kv' },
+          h('dt', {}, 'stored'), h('dd', {}, h('code', {}, String(m.stored))),
+          h('dt', {}, 'recomputed'), h('dd', {}, h('code', {}, String(m.recomputed)))),
+        cannotList(res)));
+    }
+  };
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    if (file.size > MAX_REPORT_BYTES) { showError(`File too large (max ${Math.round(MAX_REPORT_BYTES / (1024 * 1024))} MB).`); fileInput.value = ''; return; }
+    const reader = new FileReader();
+    reader.onerror = () => { showError('Could not read the file.'); fileInput.value = ''; };
+    reader.onload = async () => {
+      try {
+        const { kind, report } = parseReport(String(reader.result));
+        const res = await verifyReport(report, { defaultTableText: store.get().defaultText });
+        showResult(kind, res);
+      } catch (e) {
+        showError(e instanceof ReportError ? e.message : 'Unexpected error while verifying the report.');
+      }
+      fileInput.value = ''; // allow choosing the same file again
+    };
+    reader.readAsText(file);
+  });
+
+  return h('section', { class: 'card', 'aria-labelledby': 'verify-title' },
+    h('div', { class: 'card-head' }, h('h3', { id: 'verify-title' }, 'Verify a downloaded report')),
+    h('p', { class: 'card-lede' },
+      'Load an audit or batch report you downloaded here. It rebuilds the expected report from the '
+      + 'decision table and inputs stored in the file, recomputes the table SHA-256, re-runs the engines, '
+      + 'and compares every field except those listed under “Not verified”.'),
+    h('div', { class: 'form-actions' }, chooseLabel),
+    statusP,
+    resultBox,
+    h('p', { class: 'field-hint' },
+      'This shows the report is reproducible and internally consistent from its own stored table and inputs. '
+      + 'It does not prove who produced it, or that the inputs and results were not rewritten together. '
+      + 'The file is read in your browser only — nothing is uploaded.'));
 }
 
 // Compact KPI tile: a label and a single number, optionally toned.

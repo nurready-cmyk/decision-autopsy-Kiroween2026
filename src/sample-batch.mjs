@@ -62,3 +62,24 @@ export const SAMPLE_BATCH_TOTALS = Object.freeze({
   discrepancies: 5,
   totalAtRisk: 9_250_000,
 });
+
+// The sample batch rendered as pasteable CSV rows (amounts in dollars). Shared by the Batch view
+// (its "Load sample batch" button) and the tour, so they agree on exactly what the sample text is.
+function centsToDollarText(cents) {
+  const whole = Math.trunc(cents / 100);
+  const frac = cents % 100;
+  return frac ? `${whole}.${String(frac).padStart(2, '0')}` : String(whole);
+}
+
+export function sampleBatchCsv() {
+  return SAMPLE_BATCH
+    .map((o) => [o.transactionId, centsToDollarText(o.creditLimit), centsToDollarText(o.outstandingBalance), centsToDollarText(o.shipmentValue)].join(', '))
+    .join('\n');
+}
+
+// True when a Batch textarea holds the sample batch: empty (the tour will load it) or exactly the
+// sample text (a previous run left it there). Used to describe truthfully what a tour run did.
+export function isSampleBatchText(text) {
+  const t = String(text ?? '').trim();
+  return t === '' || t === sampleBatchCsv().trim();
+}

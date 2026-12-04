@@ -10,7 +10,7 @@
 
 **[🔆 打开在线演示](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)** · [问题](#-问题) · [面临风险的金额](#-有多少钱面临风险) · [工作原理](#-工作原理) · [复活的决策表](#-复活的技术一张活的决策表) · [验证](#-你可以自己验证) · [用 Kiro 构建](#-我们如何用-kiro-构建) · [合作](#-让我们合作)
 
-类别：**Resurrection** &nbsp;·&nbsp; 状态：黑客松演示（尚非成品） &nbsp;·&nbsp; 113 项测试通过 &nbsp;·&nbsp; MIT 许可证
+类别：**Resurrection** &nbsp;·&nbsp; 状态：黑客松演示（尚非成品） &nbsp;·&nbsp; 140 项测试通过 &nbsp;·&nbsp; MIT 许可证
 
 ---
 
@@ -37,7 +37,7 @@
 
 ## 💸 有多少钱面临风险
 
-一个错误的决定是个问题，成百上千个则是灾难。**Batch Check（批量检查）** 一次性让一整批订单经过两个系统，并用清晰的数字展示业务结果：有多少决定会改变，以及**这会让多少钱面临风险**。
+一个错误的决定是个问题，成百上千个则是灾难。**Batch Check（批量检查）** 一次性让一整批订单经过两个系统，并用清晰的数字展示业务结果：有多少决定会改变，以及**这会让多少钱面临风险**。可以粘贴订单、**选择 CSV 文件**（在浏览器中读取 —— 不上传任何内容）或**下载模板**；可选的第五列用旧表核对你自己系统的决定。
 
 ![Batch Check：24 笔订单，5 个决定会改变，$92,500 面临风险](docs/screenshots/batch-check.png)
 
@@ -83,10 +83,12 @@ python3 -m http.server 8000
 运行完整测试套件：
 
 ```
-node --test        # 113 项测试，Node 内置运行器，无依赖
+node --test        # 140 项测试，Node 内置运行器，无依赖
 ```
 
 ## ⏱ 给评委的 60 秒导览
+
+时间紧？应用内的**“60 秒导览”**按钮会带你走完这五个视图。或者手动操作：
 
 1. **Analysis** 以 GOLDEN 场景打开：旧系统 **暂停发货**、新系统 **发货**、**$15,000 面临风险**，顶部有一行通俗的根因说明。修改任意金额 —— 结论随输入实时更新。
 2. **Batch Check → Load sample batch → Run batch：** 24 笔订单，5 个决定改变，**$92,500 面临风险**。加上第 5 列（`HOLD` 或 `SHIP`）即可用旧表核对*你自己的*系统，而非演示引擎。
@@ -96,7 +98,7 @@ node --test        # 113 项测试，Node 内置运行器，无依赖
 
 ## 🧪 你可以自己验证
 
-我们不要求你只听我们说。内置的 **Test Lab（测试实验室）** 会用真实引擎在你的浏览器里运行每个场景，还会对信用额度临界处的 1000 笔订单做一次确定性扫描，报告最小的“超出一分钱”反例 —— 并有 113 项自动化测试为逻辑背书。
+我们不要求你只听我们说。内置的 **Test Lab（测试实验室）** 会用真实引擎在你的浏览器里运行每个场景，还会对信用额度临界处的 1000 笔订单做一次确定性扫描，报告最小的“超出一分钱”反例 —— 并有 140 项自动化测试为逻辑背书。Decision Table 页面还会对规则做一次逻辑**健康检查**（永不触发的规则、落入 ELSE 的组合、被顺序掩盖的冲突、从不影响结果的条件）；你下载的任何报告都可以**重新验证**：载入后在报告自带的表与输入上重跑引擎，并告诉你是否可复现。
 
 ![Test Lab 仪表板：pass/fail、match/discrepancy 以及一致率](docs/screenshots/test-lab.png)
 
@@ -108,6 +110,7 @@ node --test        # 113 项测试，Node 内置运行器，无依赖
 
 - **先有核心引擎，后有规格。** 解析器、两个引擎、比较与证据是最先构建并测试的；随后 Kiro *依据这套真实架构* 编写了功能规格 —— [需求](.kiro/specs/decision-autopsy/requirements.md)、[设计](.kiro/specs/decision-autopsy/design.md)、[任务](.kiro/specs/decision-autopsy/tasks.md)，位于 [`.kiro/specs/decision-autopsy/`](.kiro/specs/decision-autopsy/)。
 - **修复轮次先写规格。** 在提交前的修复轮次中，带 EARS 验收标准的修复规格是在动手修复*之前*写好的，位于 [`.kiro/specs/stage1-hardening/`](.kiro/specs/stage1-hardening/)。
+- **接下来的功能轮次同样如此。** [`.kiro/specs/wave2-features/`](.kiro/specs/wave2-features/)（表健康检查、报告验证、导览、CSV 上传）是在这些功能代码*之前*单独提交的 —— git 历史中规格提交排在最前。
 - **Steering 保持一致。** [`.kiro/steering/product.md`](.kiro/steering/product.md) 固定业务规则；[`.kiro/steering/tech.md`](.kiro/steering/tech.md) 固定约束（纯 ES 模块、无依赖、无 `package.json`，业务代码在 Node 与浏览器中都能运行）。
 
 我们只描述仓库里确有的东西。我们复活的是纯文本决策表这一*理念*；并不运行真正的历史 COBOL。新引擎中的迁移缺陷是故意设置的 —— 它正是本产品要捕捉的目标。
@@ -132,7 +135,7 @@ node --test        # 113 项测试，Node 内置运行器，无依赖
 HTML、CSS、纯 JavaScript（ES 模块）、Node.js 内置测试运行器、浏览器 localStorage。无框架、无服务器、无数据库、无外部 AI。作为静态站点运行在 GitHub Pages 上。
 
 ```
-node --test     # 运行完整测试套件（113 项测试）
+node --test     # 运行完整测试套件（140 项测试）
 ```
 
 ### 状态

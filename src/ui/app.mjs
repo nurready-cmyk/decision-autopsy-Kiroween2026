@@ -8,6 +8,7 @@ import { mountBatch } from './views/batch.mjs';
 import { mountDecisionTable } from './views/decision-table.mjs';
 import { mountEvidence } from './views/evidence.mjs';
 import { mountLab } from './views/lab.mjs';
+import { mountTour } from './tour.mjs';
 
 const ROUTES = {
   analysis: { title: 'Analysis', mount: mountAnalysis },
@@ -63,6 +64,7 @@ function boot() {
   for (const [route, { mount }] of Object.entries(ROUTES)) {
     mount(document.querySelector(`[data-view="${route}"]`));
   }
+  mountTour();
   document.getElementById('boot').remove();
 
   window.addEventListener('hashchange', () => {
