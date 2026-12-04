@@ -167,7 +167,7 @@ function renderResults(root, a, mode, filter) {
           h('td', {}, r.modern));
       }))));
 
-  fill(root, table,
+  fill(root, h('div', { class: 'evidence-scroll' }, table),
     mode === 'detailed'
       ? h('div', { class: 'raw-traces' },
         ['legacy', 'modern'].map((k) => h('details', { class: 'disclosure' },

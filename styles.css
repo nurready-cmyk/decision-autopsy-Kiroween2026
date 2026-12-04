@@ -558,6 +558,9 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .context-meta { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--ink-faint); padding-top: 8px; border-top: 1px solid var(--border); flex-wrap: wrap; }
 
 .evidence-results { display: block; }
+/* The evidence table scrolls inside this container on narrow screens, so the page itself
+   never gains a horizontal scrollbar. */
+.evidence-scroll { overflow-x: auto; max-width: 100%; }
 .evidence-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow-sm); }
 .evidence-table .col-item { width: 30%; }
 .evidence-table thead th { text-align: left; padding: 8px 11px; background: var(--navy); color: #fff; vertical-align: top; font-weight: 600; }
@@ -718,6 +721,12 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
   .kpi-row.is-four { grid-template-columns: repeat(2, 1fr); }
   .stats { grid-template-columns: 1fr; }
   .form-actions .btn { width: 100%; }
+  /* Verdict near the top on phones: reorder it above the input form within the grid. */
+  .analysis-results { order: -1; }
+  /* Compact navigation so five links fit without crowding at ~375px. */
+  .nav-link { padding: 7px 10px; font-size: 0.85rem; gap: 7px; }
+  /* The evidence table scrolls inside its container rather than crushing three columns. */
+  .evidence-table { min-width: 460px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

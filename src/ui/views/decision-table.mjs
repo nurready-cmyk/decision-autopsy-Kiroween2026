@@ -122,7 +122,12 @@ function howToRead(table) {
       h('li', {}, `Each column (${rules}) is one rule. The top rows are yes/no questions about the transaction.`),
       h('li', {}, h('strong', {}, 'Y'), ' means the answer must be yes, ', h('strong', {}, 'N'), ' means no, ', h('strong', {}, '-'), ' means it does not matter.'),
       h('li', {}, 'Rules are checked from left to right. The first column whose answers all fit is applied.'),
-      h('li', {}, h('strong', {}, 'X'), ` in the bottom rows marks what that rule does: ${actions}. `, h('strong', {}, 'ELSE'), ' is the safety net when no rule fits.')));
+      h('li', {}, h('strong', {}, 'X'), ` in the bottom rows marks what that rule does: ${actions}. `, h('strong', {}, 'ELSE'), ' is the safety net when no rule fits.')),
+    h('p', { class: 'field-hint lineage-note' },
+      'Lineage: this is a limited-entry decision table (conditions answered Y / N / –, actions marked X / .), '
+      + 'in the style of the 1960s DETAB family — DETAB-X was introduced in 1962 by CODASYL’s Systems Group, '
+      + 'and the later DETAB/65 preprocessor compiled such tables into COBOL. Decision Autopsy is inspired by that '
+      + 'style; it is not an authentic reproduction and runs no historical COBOL.'));
 }
 
 function latestRun(a) {

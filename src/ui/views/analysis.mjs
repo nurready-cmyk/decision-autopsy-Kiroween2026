@@ -48,9 +48,10 @@ export function mountAnalysis(section) {
   const form = scenarioForm();
   const verdict = h('section', { class: 'card verdict', 'aria-labelledby': 'verdict-title' });
   const review = h('section', { class: 'card review', 'aria-labelledby': 'review-title' });
-  // Metrics strip first so the suite totals sit above the fold alongside the form and verdict.
-  section.append(metricsBlock());
+  // The verdict is the first thing visible: the form + verdict grid comes first, and the demo
+  // suite metrics strip sits below it. On narrow screens the verdict is reordered above the form.
   section.append(h('div', { class: 'analysis-grid' }, form.el, h('div', { class: 'analysis-results' }, verdict, review)));
+  section.append(metricsBlock());
 
   watch((s) => [s.tableStatus, s.analysis, s.inputsDirty], (s) => renderVerdict(verdict, s));
   mountReview(review);
