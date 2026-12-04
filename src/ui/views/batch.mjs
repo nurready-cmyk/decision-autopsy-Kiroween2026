@@ -6,14 +6,14 @@ import { store, watch } from '../store.mjs';
 import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runBatch } from '../../batch.mjs';
-import { parseBatchCsv } from '../../batch-csv.mjs';
+import { parseBatchCsv, batchTemplateCsv, looksSemicolonSeparated, MAX_CSV_BYTES } from '../../batch-csv.mjs';
 import { SAMPLE_BATCH } from '../../sample-batch.mjs';
 import { formatDollars, formatPercent } from '../format.mjs';
 import {
   viewHeader, loadingState, tableErrorState, statusPill, decisionLabel, emptyState, notice,
 } from '../components.mjs';
 import { parityDonut } from '../charts.mjs';
-import { buildBatchReport, batchReportFileName, downloadJSON } from '../report.mjs';
+import { buildBatchReport, batchReportFileName, downloadJSON, downloadFile } from '../report.mjs';
 
 // cents -> plain dollar text with no grouping ("100000" or "100000.50"), for the CSV textarea.
 function centsToDollarText(cents) {
@@ -44,6 +44,9 @@ export function mountBatch(section) {
   const runStatus = h('p', { class: 'run-status', 'aria-live': 'polite' });
   const loadBtn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('download'), h('span', {}, 'Load sample batch'));
   const runBtn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('play'), h('span', {}, 'Run batch'));
+  const fileInput = h('input', { type: 'file', accept: '.csv,text/csv,text/plain', class: 'sr-only', id: 'batch-file' });
+  const fileLabel = h('label', { class: 'btn btn-secondary', for: 'batch-file' }, icon('file'), h('span', {}, 'Choose CSV file'));
+  const templateBtn = h('button', { type: 'button', class: 'btn btn-secondary' }, icon('download'), h('span', {}, 'Download template'));
   const body = h('div', { class: 'view-body' });
 
   const toolbar = h('section', { class: 'card batch-toolbar', 'aria-labelledby': 'batch-input-title' },
@@ -59,6 +62,10 @@ export function mountBatch(section) {
         + 'Optional 5th column externalDecision (HOLD or SHIP) checks your OWN system against the legacy table instead of the demo engine. '
         + 'Example: SO-2001, 100000, 92000, 15000 — or with your system: SO-2001, 100000, 92000, 15000, SHIP')),
     h('div', { class: 'form-actions' }, loadBtn, runBtn),
+    h('div', { class: 'form-actions' }, fileLabel, fileInput, templateBtn),
+    h('p', { class: 'field-hint' },
+      'Choosing a CSV file reads it into the box above — in your browser only; nothing is uploaded. '
+      + '“Download template” gives a starter file with the externalDecision column.'),
     runStatus);
 
   section.append(toolbar, body);
@@ -69,6 +76,40 @@ export function mountBatch(section) {
     fill(runStatus, icon('info', { size: 16 }),
       h('span', {}, `Loaded the sample batch (${SAMPLE_BATCH.length} orders). Select “Run batch” to evaluate them.`));
     textarea.focus();
+  });
+
+  templateBtn.addEventListener('click', () => {
+    downloadFile('decision-autopsy-batch-template.csv', batchTemplateCsv(), 'text/csv');
+    runStatus.className = 'run-status';
+    fill(runStatus, icon('checkCircle', { size: 16 }), h('span', {}, 'Downloaded decision-autopsy-batch-template.csv.'));
+  });
+
+  // "Choose CSV file" reads a local file into the textarea. Nothing is uploaded anywhere. The
+  // reader strips a UTF-8 BOM, enforces a size limit, rejects an empty file and warns on a
+  // semicolon-separated file rather than guessing decimal commas.
+  const fileError = (msg) => { runStatus.className = 'run-status is-error'; fill(runStatus, icon('alert', { size: 16 }), h('span', {}, msg)); };
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    if (file.size > MAX_CSV_BYTES) { fileError(`That file is too large (max ${Math.round(MAX_CSV_BYTES / 1024)} KB).`); fileInput.value = ''; return; }
+    const reader = new FileReader();
+    reader.onerror = () => { fileError('Could not read the file.'); fileInput.value = ''; };
+    reader.onload = () => {
+      let content = String(reader.result);
+      if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1); // strip UTF-8 BOM
+      if (content.trim() === '') { fileError('That file is empty.'); fileInput.value = ''; return; }
+      if (looksSemicolonSeparated(content)) {
+        fileError('This looks semicolon-separated. Please use commas or tabs — we do not guess decimal commas.');
+        fileInput.value = '';
+        return;
+      }
+      textarea.value = content;
+      runStatus.className = 'run-status';
+      fill(runStatus, icon('info', { size: 16 }),
+        h('span', {}, `Loaded “${file.name}” into the box (read in your browser; nothing uploaded). Select “Run batch”.`));
+      fileInput.value = '';
+    };
+    reader.readAsText(file);
   });
 
   const emptyBatchState = () => emptyState({
