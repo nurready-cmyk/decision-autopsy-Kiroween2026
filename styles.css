@@ -117,6 +117,8 @@ code { font-size: 0.86em; }
 .sidebar-status[data-state="ready"] .icon { color: #67C79B; }
 .sidebar-status[data-state="error"] { color: #F0B6B2; }
 .sidebar-status[data-state="error"] .icon { color: #E58A85; }
+.sidebar-warning { display: flex; align-items: flex-start; gap: 8px; font-size: 0.78rem; color: #F0B6B2; }
+.sidebar-warning .icon { color: #E58A85; margin-top: 1px; flex: none; }
 .sidebar-note { display: flex; align-items: flex-start; gap: 8px; font-size: 0.78rem; color: #8C99B2; }
 .sidebar-note .icon { color: #67C79B; margin-top: 1px; }
 .sidebar-credit { font-size: 0.74rem; color: #6E7B93; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
@@ -396,6 +398,13 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .risk-tile.is-safe .risk-headline { color: #216844; }
 .risk-tile.is-safe .risk-headline .icon { color: var(--green); }
 .risk-tile.is-safe .risk-detail { color: #2F6B4B; }
+
+/* Decisions differ but no shipment is wrongly released (e.g. legacy SHIP vs modern HOLD, or
+   custom actions): an amber, attention-worthy state without the money-at-risk pulse. */
+.risk-tile.is-diff { background: var(--amber-050); border-color: #ECD8AE; border-left-color: var(--amber); }
+.risk-tile.is-diff .risk-headline { color: #8A4B10; }
+.risk-tile.is-diff .risk-headline .icon { color: var(--amber); }
+.risk-tile.is-diff .risk-detail { color: #7E5610; }
 
 /* The single "warning light": the money-at-risk alert is the focal point — a slightly
    stronger container and a thicker amber accent that glows with one slow, gentle pulse.

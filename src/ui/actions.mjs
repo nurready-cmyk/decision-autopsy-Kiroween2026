@@ -4,6 +4,7 @@
 import { store } from './store.mjs';
 import { loadTableText } from '../browser/load-table.mjs';
 import { createActiveTable } from '../legacy/active-table.mjs';
+import { tableFingerprint } from '../table-fingerprint.mjs';
 import { analyze, runSuite } from './runner.mjs';
 import { saveLastInput, loadCustomTable, saveCustomTable, clearCustomTable } from './storage.mjs';
 
@@ -11,15 +12,23 @@ import { saveLastInput, loadCustomTable, saveCustomTable, clearCustomTable } fro
 let active = null;
 
 // Push the controller's current state into the store so all views re-render from one source.
+// The table fields update synchronously so every view re-renders at once; the SHA-256
+// fingerprint (Web Crypto is async) follows a moment later and is applied only if the active
+// text has not changed in the meantime.
 function publishActiveTable() {
+  const text = active.text;
   store.set({
     tableStatus: 'ready',
     tableError: null,
     table: active.table,
-    tableText: active.text,
+    tableText: text,
     tableSource: active.isCustom ? 'custom' : 'default',
+    tableFingerprint: '',
     defaultText: active.defaultText,
   });
+  tableFingerprint(text)
+    .then((fp) => { if (store.get().tableText === text) store.set({ tableFingerprint: fp }); })
+    .catch(() => {});
 }
 
 // Re-run whatever is already on screen so an applied/reset table takes effect everywhere.
@@ -43,11 +52,18 @@ export async function loadLegacyTable() {
     return;
   }
   // Restore a previously applied custom table, if any. A saved table that no longer parses
-  // (e.g. a format change between versions) is discarded silently so the app still boots.
+  // or no longer evaluates (dry-run) is discarded, the app falls back to the default, and the
+  // user is told — rather than booting with a silently broken or stale custom table.
   const saved = loadCustomTable();
   if (saved !== null) {
     const res = active.apply(saved);
-    if (!res.ok) clearCustomTable();
+    if (!res.ok) {
+      clearCustomTable();
+      const detail = [res.error?.code, res.error?.line ? `line ${res.error.line}` : null].filter(Boolean).join(' · ');
+      store.set({
+        tableRestoreWarning: `A custom decision table saved in this browser could not be loaded${detail ? ` (${detail})` : ''} and was discarded. The default table is now active.`,
+      });
+    }
   }
   publishActiveTable();
   runTestSuite('page-load');
@@ -90,6 +106,11 @@ export function runAnalysis(input) {
   const { table } = store.get();
   if (!table) return null;
   const analysis = analyze(table, input);
+  if (analysis.error) {
+    // The engines could not evaluate this input: mark the verdict stale and do not persist it.
+    store.set({ analysis, inputsDirty: true });
+    return analysis;
+  }
   store.set({ analysis, inputsDirty: false });
   saveLastInput(analysis.input);
   return analysis;

@@ -7,6 +7,22 @@
 // Pure module — no Node or browser APIs. The UI layer wraps it with localStorage persistence
 // (src/ui/actions.mjs, src/ui/storage.mjs); tests exercise it directly.
 import { parseTable, TableParseError } from './parser.mjs';
+import { runLegacy } from './engine.mjs';
+import { CASES } from '../cases.mjs';
+
+// Dry-run a parsed table through every shared case. A table can parse cleanly yet still throw
+// at evaluation (e.g. an overflowing COMPUTE), so this proves it evaluates before it is made
+// active or persisted. Returns a coded TableParseError on the first failing case.
+function dryRun(parsed) {
+  for (const k of CASES) {
+    try {
+      runLegacy(parsed, k.input);
+    } catch (e) {
+      return new TableParseError('DRYRUN_FAILED', `table parses but fails on case ${k.id}: ${e.message}`, e.line ?? null);
+    }
+  }
+  return null;
+}
 
 export function createActiveTable(defaultText, options = {}) {
   if (typeof defaultText !== 'string') {
@@ -42,6 +58,9 @@ export function createActiveTable(defaultText, options = {}) {
         // Keep the previously active table untouched; report the coded error.
         return { ok: false, error };
       }
+      // Reject a table that parses but cannot evaluate, before it becomes active or is saved.
+      const dryRunError = dryRun(parsed);
+      if (dryRunError) return { ok: false, error: dryRunError };
       text = String(nextText);
       table = parsed;
       custom = true;

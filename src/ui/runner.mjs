@@ -10,17 +10,28 @@ import { formatCents } from './format.mjs';
 // consistent with the Evidence screen. The structured differences stay in raw cents.
 const moneyExplanation = (v) => (typeof v === 'number' && Number.isSafeInteger(v) ? formatCents(v) : v);
 
+// Analyse one input. An evaluation error (e.g. an overflowing COMPUTE in a custom table) is
+// caught and returned as { input, error, runAt } so the UI shows an error state instead of
+// crashing; callers must check `analysis.error` before reading engine results.
 export function analyze(table, input) {
-  const legacy = runLegacy(table, input);
-  const modern = runModern(input);
-  return Object.freeze({
-    input,
-    legacy,
-    modern,
-    comparison: compareResults(legacy, modern, { formatValue: moneyExplanation }),
-    risk: assessRisk(legacy, modern, input),
-    runAt: new Date().toISOString(),
-  });
+  try {
+    const legacy = runLegacy(table, input);
+    const modern = runModern(input);
+    return Object.freeze({
+      input,
+      legacy,
+      modern,
+      comparison: compareResults(legacy, modern, { formatValue: moneyExplanation }),
+      risk: assessRisk(legacy, modern, input),
+      runAt: new Date().toISOString(),
+    });
+  } catch (e) {
+    return Object.freeze({
+      input,
+      error: { name: e?.name ?? 'Error', message: String(e?.message ?? e) },
+      runAt: new Date().toISOString(),
+    });
+  }
 }
 
 function rejection(run) {
@@ -36,24 +47,42 @@ function rejection(run) {
 export function runSuite(table, trigger) {
   const t0 = performance.now();
   const cases = CASES.map((k) => {
-    const legacy = runLegacy(table, k.input);
-    const modern = runModern(k.input);
-    const comparison = compareResults(legacy, modern);
-    const legacyPass = legacy.decision === k.expectedLegacy;
-    const modernPass = modern.decision === k.expectedModern;
-    return Object.freeze({
-      id: k.id,
-      input: k.input,
-      expectedLegacy: k.expectedLegacy,
-      expectedModern: k.expectedModern,
-      expectedStatus: k.expectedStatus,
-      legacy,
-      modern,
-      comparison,
-      legacyPass,
-      modernPass,
-      pass: legacyPass && modernPass,
-    });
+    // Contain an evaluation error on one case (a pathological custom table can throw) so the
+    // Test Lab records it as errored and still renders the rest of the suite.
+    try {
+      const legacy = runLegacy(table, k.input);
+      const modern = runModern(k.input);
+      const comparison = compareResults(legacy, modern);
+      const legacyPass = legacy.decision === k.expectedLegacy;
+      const modernPass = modern.decision === k.expectedModern;
+      return Object.freeze({
+        id: k.id,
+        input: k.input,
+        expectedLegacy: k.expectedLegacy,
+        expectedModern: k.expectedModern,
+        expectedStatus: k.expectedStatus,
+        legacy,
+        modern,
+        comparison,
+        legacyPass,
+        modernPass,
+        pass: legacyPass && modernPass,
+        errored: false,
+      });
+    } catch (e) {
+      return Object.freeze({
+        id: k.id,
+        input: k.input,
+        expectedLegacy: k.expectedLegacy,
+        expectedModern: k.expectedModern,
+        expectedStatus: k.expectedStatus,
+        errored: true,
+        error: { name: e?.name ?? 'Error', message: String(e?.message ?? e) },
+        legacyPass: false,
+        modernPass: false,
+        pass: false,
+      });
+    }
   });
   const invalid = INVALID_CASES.map((k) => {
     const legacy = rejection(() => runLegacy(table, k.input));
@@ -62,7 +91,10 @@ export function runSuite(table, trigger) {
     return Object.freeze({ id: k.id, input: k.input, field: k.field, code: k.code, legacy, modern, pass: ok(legacy) && ok(modern) });
   });
   const durationMs = performance.now() - t0;
-  const match = cases.filter((k) => k.comparison.status === 'MATCH').length;
+  const match = cases.filter((k) => !k.errored && k.comparison.status === 'MATCH').length;
+  const discrepancy = cases.filter((k) => !k.errored && k.comparison.status === 'DISCREPANCY').length;
+  const errored = cases.filter((k) => k.errored).length;
+  const compared = match + discrepancy;
   return Object.freeze({
     trigger,
     runAt: new Date().toISOString(),
@@ -72,10 +104,11 @@ export function runSuite(table, trigger) {
     totals: Object.freeze({
       executed: cases.length,
       match,
-      discrepancy: cases.length - match,
+      discrepancy,
+      errored,
       pass: cases.filter((k) => k.pass).length,
       fail: cases.filter((k) => !k.pass).length,
-      parityRate: cases.length ? match / cases.length : NaN,
+      parityRate: compared ? match / compared : NaN,
       invalidExecuted: invalid.length,
       invalidPass: invalid.filter((k) => k.pass).length,
     }),

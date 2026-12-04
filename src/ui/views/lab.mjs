@@ -4,7 +4,7 @@ import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runTestSuite } from '../actions.mjs';
 import { formatCents, fieldLabel, formatPercent, formatTime, formatRaw } from '../format.mjs';
-import { viewHeader, loadingState, tableErrorState, statusPill, decisionLabel } from '../components.mjs';
+import { viewHeader, loadingState, tableErrorState, statusPill, decisionLabel, notice } from '../components.mjs';
 import { parityDonut } from '../charts.mjs';
 
 export function mountLab(section) {
@@ -18,8 +18,9 @@ export function mountLab(section) {
     if (!suite) return;
     const t = suite.totals;
     runStatus.className = 'run-status is-success';
+    const erroredNote = t.errored ? `, ${t.errored} ERRORED` : '';
     fill(runStatus, icon('checkCircle', { size: 16 }),
-      h('span', {}, `Test suite completed at ${formatTime(suite.runAt)}: ${t.executed} scenarios, ${t.pass} PASS, ${t.fail} FAIL, ${t.match} MATCH, ${t.discrepancy} DISCREPANCY.`));
+      h('span', {}, `Test suite completed at ${formatTime(suite.runAt)}: ${t.executed} scenarios, ${t.pass} PASS, ${t.fail} FAIL, ${t.match} MATCH, ${t.discrepancy} DISCREPANCY${erroredNote}.`));
   });
 
   const toolbar = h('div', { class: 'card lab-toolbar' },
@@ -31,7 +32,7 @@ export function mountLab(section) {
   const body = h('div', { class: 'view-body' });
   section.append(toolbar, body);
 
-  watch((s) => [s.tableStatus, s.suite], (s) => {
+  watch((s) => [s.tableStatus, s.suite, s.tableSource], (s) => {
     runBtn.disabled = s.tableStatus !== 'ready';
     if (s.tableStatus === 'loading') return fill(body, loadingState('Loading the engines…'));
     if (s.tableStatus === 'error') return fill(body, tableErrorState(s.tableError));
@@ -40,8 +41,25 @@ export function mountLab(section) {
       fill(runStatus, icon('clock', { size: 16 }),
         h('span', {}, `Last run ${formatTime(s.suite.runAt)}, automatically when the page loaded.`));
     }
-    return fill(body, summary(s.suite), casesTable(s.suite), invalidTable(s.suite));
+    const custom = s.tableSource === 'custom';
+    return fill(body, summary(s.suite), expectationsNote(custom), casesTable(s.suite, custom), invalidTable(s.suite));
   });
+}
+
+// Explains how to read the two "expected" columns. The modern engine carries a deliberate
+// migration defect, so its expectation is the KNOWN DEFECT behaviour, and the expectations
+// themselves belong to the default shipped table.
+function expectationsNote(custom) {
+  if (custom) {
+    return notice('warning', 'alert',
+      h('p', {}, h('strong', {}, 'Custom table active. '),
+        h('span', {}, 'The expected decisions below belong to the DEFAULT shipped table, not to your edited rules. '
+          + 'PASS/FAIL therefore compares each engine against the default-table expectation.')));
+  }
+  return notice('info', 'info',
+    h('p', {}, h('strong', {}, 'Reading the “modern” column: '),
+      h('span', {}, 'the modern engine reproduces a deliberate migration defect, so its expected value is the '
+        + 'KNOWN DEFECT decision. A PASS there means the defect behaved as documented — not that the decision is correct.')));
 }
 
 // Compact KPI tile: a label and a single number, optionally toned.
@@ -73,13 +91,24 @@ function summary(suite) {
           h('p', { class: 'field-hint parity-note' }, `Invalid-input checks: ${t.invalidPass} of ${t.invalidExecuted} rejected as expected (not counted in parity).`)))));
 }
 
-function casesTable(suite) {
+function casesTable(suite, custom) {
   const money = (input) => h('dl', { class: 'inputs' },
     ['creditLimit', 'outstandingBalance', 'shipmentValue'].map((f) => h('div', {},
       h('dt', {}, fieldLabel(f)), h('dd', {}, formatCents(input[f])))));
-  const engine = (result, expected, pass) => h('div', { class: 'engine-result' },
-    decisionLabel(result.decision),
-    h('span', { class: `expected ${pass ? '' : 'is-fail'}` }, `expected ${expected}`));
+  const legacyCell = (k) => h('div', { class: 'engine-result' },
+    decisionLabel(k.legacy.decision),
+    h('span', { class: `expected ${k.legacyPass ? '' : 'is-fail'}` }, `expected ${k.expectedLegacy}`));
+  // The modern engine's expected value is the documented DEFECT baseline, not a correct answer.
+  const modernCell = (k) => h('div', { class: 'engine-result' },
+    decisionLabel(k.modern.decision),
+    h('span', { class: `expected ${k.modernPass ? '' : 'is-fail'}` },
+      `${custom ? 'default-table ' : ''}known-defect baseline: ${k.expectedModern}`));
+  const erroredRow = (k) => h('tr', { class: 'is-discrepancy' },
+    h('th', { scope: 'row' }, h('code', {}, k.id)),
+    h('td', {}, money(k.input)),
+    h('td', { colspan: '3' }, h('span', { class: 'rejected is-fail' },
+      icon('alert', { size: 14 }), h('span', {}, `Evaluation error: ${k.error.message}`))),
+    h('td', {}, statusPill('FAIL')));
   return h('section', { class: 'card', 'aria-labelledby': 'cases-title' },
     h('div', { class: 'card-head' },
       h('h3', { id: 'cases-title' }, 'Scenario results'),
@@ -88,12 +117,13 @@ function casesTable(suite) {
       h('table', { class: 'data-table' },
         h('thead', {}, h('tr', {}, ...['Case', 'Inputs', 'Legacy', 'Modern', 'PASS/FAIL', 'MATCH/DISCREPANCY'].map((c) => h('th', { scope: 'col' }, c)))),
         h('tbody', {}, suite.cases.map((k) => {
+          if (k.errored) return erroredRow(k);
           const failed = [!k.legacyPass ? 'Legacy' : null, !k.modernPass ? 'Modern' : null].filter(Boolean).join(', ');
           return h('tr', { class: k.comparison.status === 'DISCREPANCY' ? 'is-discrepancy' : '' },
             h('th', { scope: 'row' }, h('code', {}, k.id)),
             h('td', {}, money(k.input)),
-            h('td', {}, engine(k.legacy, k.expectedLegacy, k.legacyPass)),
-            h('td', {}, engine(k.modern, k.expectedModern, k.modernPass)),
+            h('td', {}, legacyCell(k)),
+            h('td', {}, modernCell(k)),
             h('td', {}, k.pass ? statusPill('PASS') : statusPill('FAIL', `FAIL (${failed})`)),
             h('td', {}, statusPill(k.comparison.status)));
         })))));

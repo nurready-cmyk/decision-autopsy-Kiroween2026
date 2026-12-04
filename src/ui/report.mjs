@@ -1,13 +1,28 @@
 // JSON audit report: engine outputs exactly as produced, plus the separate human review.
 
-export function buildAuditReport({ analysis, review, tableName, now = new Date() }) {
+// Provenance of the decision table that produced these results. `file` names the shipped
+// source only when the DEFAULT table is active; a custom table is never labelled as
+// data/credit-hold.dtable. The full text and its SHA-256 pin down the exact rules in force.
+function tableProvenance({ tableName, tableSource = 'default', tableText = '', tableFingerprint = '' }) {
+  return {
+    name: tableName,
+    source: tableSource, // 'default' | 'custom'
+    file: tableSource === 'default' ? 'data/credit-hold.dtable' : null,
+    sha256: tableFingerprint || null,
+    text: tableText,
+  };
+}
+
+export function buildAuditReport({
+  analysis, review, tableName, tableSource, tableText, tableFingerprint, now = new Date(),
+}) {
   const risk = analysis.risk ?? { amountAtRisk: 0, overLimitBy: 0 };
   return {
     reportType: 'Decision Autopsy audit report',
-    schemaVersion: 2,
+    schemaVersion: 3,
     timestamp: now.toISOString(),
     analysisRunAt: analysis.runAt,
-    decisionTable: { name: tableName, source: 'data/credit-hold.dtable' },
+    decisionTable: tableProvenance({ tableName, tableSource, tableText, tableFingerprint }),
     moneyUnit: 'integer cents',
     input: analysis.input,
     results: {
@@ -32,14 +47,24 @@ export function buildAuditReport({ analysis, review, tableName, now = new Date()
   };
 }
 
-// Batch report: the per-row results and totals from runBatch, plus any skipped rows.
+// Batch report: the per-row results and totals from runBatch, plus skipped rows. Structural
+// rejects (bad cell count, duplicate id) and shared-validation rejects are both listed.
 // Engine outputs are copied exactly as produced; the UI only formats numbers for display.
-export function buildBatchReport({ batch, source = 'batch', tableName, now = new Date() }) {
+export function buildBatchReport({
+  batch, source = 'batch', tableName, tableSource, tableText, tableFingerprint, now = new Date(),
+}) {
+  const invalidRows = (batch.invalidRows ?? []).map((s) => ({
+    index: s.index, transactionId: s.transactionId, code: s.code, field: null, reason: s.reason, stage: 'structure',
+  }));
+  const validationSkipped = batch.skipped.map((s) => ({
+    index: s.index, transactionId: s.transactionId, code: s.code, field: s.field, reason: s.reason, stage: 'validation',
+  }));
+  const skipped = [...invalidRows, ...validationSkipped];
   return {
     reportType: 'Decision Autopsy batch report',
-    schemaVersion: 1,
+    schemaVersion: 2,
     timestamp: now.toISOString(),
-    decisionTable: { name: tableName, source: 'data/credit-hold.dtable' },
+    decisionTable: tableProvenance({ tableName, tableSource, tableText, tableFingerprint }),
     moneyUnit: 'integer cents',
     inputSource: source,
     totals: {
@@ -48,7 +73,7 @@ export function buildBatchReport({ batch, source = 'batch', tableName, now = new
       discrepancies: batch.totals.discrepancies,
       parityRate: Number.isFinite(batch.totals.parityRate) ? batch.totals.parityRate : null,
       totalAtRisk: batch.totals.totalAtRisk,
-      skipped: batch.skipped.length,
+      skipped: skipped.length,
     },
     results: batch.rows.map((r) => ({
       input: r.input,
@@ -57,16 +82,11 @@ export function buildBatchReport({ batch, source = 'batch', tableName, now = new
       status: r.status,
       amountAtRisk: r.amountAtRisk,
     })),
-    skipped: batch.skipped.map((s) => ({
-      index: s.index,
-      transactionId: s.transactionId,
-      code: s.code,
-      field: s.field,
-      reason: s.reason,
-    })),
+    skipped,
     note: 'Integer cents. amountAtRisk is the shipment the modern engine would wrongly release '
-      + '(non-zero only when it SHIPS a transaction the legacy engine HOLDS). Skipped rows failed '
-      + 'the shared input validation and are excluded from parity and totals.',
+      + '(non-zero only when it SHIPS a transaction the legacy engine HOLDS). Skipped rows were not '
+      + 'computed: stage "structure" means a malformed or duplicate row rejected before either engine ran; '
+      + 'stage "validation" means the shared input validation rejected it. None are counted in parity or totals.',
   };
 }
 

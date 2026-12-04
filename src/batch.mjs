@@ -41,18 +41,24 @@ export function runBatch(table, transactions) {
       throw e;
     }
 
-    const legacy = runLegacy(table, input);
-    const modern = runModern(input);
-    const comparison = compareResults(legacy, modern);
-    const risk = assessRisk(legacy, modern, input);
+    // An evaluation error on one row (e.g. an overflowing COMPUTE in a custom table) skips
+    // only that row with a reason; the rest of the batch still produces totals.
+    try {
+      const legacy = runLegacy(table, input);
+      const modern = runModern(input);
+      const comparison = compareResults(legacy, modern);
+      const risk = assessRisk(legacy, modern, input);
 
-    rows.push(Object.freeze({
-      input,
-      legacyDecision: legacy.decision,
-      modernDecision: modern.decision,
-      status: comparison.status,
-      amountAtRisk: risk.amountAtRisk,
-    }));
+      rows.push(Object.freeze({
+        input,
+        legacyDecision: legacy.decision,
+        modernDecision: modern.decision,
+        status: comparison.status,
+        amountAtRisk: risk.amountAtRisk,
+      }));
+    } catch (e) {
+      skipped.push({ index, transactionId: input.transactionId, code: 'EVAL_ERROR', field: null, reason: String(e?.message ?? e) });
+    }
   });
 
   const matches = rows.filter((r) => r.status === 'MATCH').length;

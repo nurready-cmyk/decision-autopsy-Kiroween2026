@@ -68,6 +68,12 @@ function boot() {
     }
   });
 
+  const restoreWarn = document.getElementById('table-restore-warning');
+  watch((s) => [s.tableRestoreWarning], (s) => {
+    restoreWarn.hidden = !s.tableRestoreWarning;
+    if (s.tableRestoreWarning) fill(restoreWarn, icon('alert', { size: 16 }), s.tableRestoreWarning);
+  });
+
   loadLegacyTable();
 }
 
