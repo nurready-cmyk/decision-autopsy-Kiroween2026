@@ -5,6 +5,7 @@ import { store, watch } from '../store.mjs';
 import { h, fill, nextId } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runAnalysis, markInputsDirty } from '../actions.mjs';
+import { rootCauseSentence } from '../root-cause.mjs';
 import { REVIEW_STATUSES, loadReview, saveReview, loadLastInput } from '../storage.mjs';
 import { buildAuditReport, reportFileName, downloadJSON } from '../report.mjs';
 import {
@@ -348,6 +349,7 @@ function renderVerdict(root, s) {
   const a = s.analysis;
   const { status, differences, explanation } = a.comparison;
   const match = status === 'MATCH';
+  const cause = rootCauseSentence(a);
   const id = a.input.transactionId;
   const lede = match
     ? `Both systems would ${decisionPhrase(a.legacy.decision)} for transaction ${id}.${differences.length ? ' They still work differently inside, so other transactions may not match.' : ''}`
@@ -363,6 +365,7 @@ function renderVerdict(root, s) {
       h('h3', { id: 'verdict-title' }, 'Verdict'),
       h('p', { class: 'card-meta' }, icon('clock', { size: 14 }), `Transaction ${id} · analysed ${formatTime(a.runAt)}`)),
     s.inputsDirty ? notice('warning', 'alert', h('p', {}, 'The current input is invalid or has changed since this analysis, so this verdict is stale. Fix the highlighted fields to update it — the report download is disabled until a valid analysis runs.')) : null,
+    cause ? h('p', { class: 'root-cause' }, icon('analysis', { size: 16 }), h('span', {}, cause)) : null,
     h('div', { class: `verdict-strip ${match ? 'is-match' : 'is-discrepancy'}` },
       engineCell('Legacy engine', a.legacy, `Rule ${a.legacy.trace.matchedRule} · decision table`),
       engineCell('Modern engine', a.modern, `Rule ${a.modern.trace.matchedRule} · rules engine`),

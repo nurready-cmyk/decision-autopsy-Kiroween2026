@@ -378,6 +378,10 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .verdict-strip.is-discrepancy .verdict-status-text { color: #9B332E; }
 .verdict-strip.is-discrepancy .verdict-status-text .icon { color: var(--red); }
 .verdict-lede { font-size: 0.9rem; color: var(--ink); line-height: 1.5; }
+/* Root-cause headline: the first, plainest explanation of a discrepancy, derived from the
+   recorded trace differences. Sits at the top of the verdict. */
+.root-cause { display: flex; align-items: flex-start; gap: 8px; font-size: 0.95rem; font-weight: 600; line-height: 1.5; color: #8A4B10; background: var(--amber-050); border: 1px solid #ECD8AE; border-left: 4px solid var(--amber); border-radius: var(--r-sm); padding: 10px 12px; }
+.root-cause .icon { color: var(--amber); margin-top: 2px; flex: none; }
 
 /* ---------- Amount at risk ---------- */
 .risk-tile {
@@ -673,6 +677,9 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
 
 .batch-risk { font-family: var(--mono); font-weight: 650; color: #8A4B10; }
 .batch-risk.is-zero { color: var(--ink-faint); font-weight: 500; }
+.batch-compared { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.batch-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 650; background: var(--teal-050); color: var(--teal-700); }
+.batch-external-note { margin-top: 10px; }
 
 .batch-skip-list { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; }
 .batch-skip-list li { color: var(--ink-soft); }

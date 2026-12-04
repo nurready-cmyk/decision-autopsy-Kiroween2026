@@ -55,7 +55,9 @@ export function mountBatch(section) {
       h('label', { class: 'field-label', for: 'batch-input' }, 'Orders (CSV)'),
       textarea,
       h('p', { class: 'field-hint', id: 'batch-format' },
-        'Format: transactionId, creditLimit, outstandingBalance, shipmentValue — amounts in dollars. Example: SO-2001, 100000, 92000, 15000')),
+        'Format: transactionId, creditLimit, outstandingBalance, shipmentValue — amounts in dollars. '
+        + 'Optional 5th column externalDecision (HOLD or SHIP) checks your OWN system against the legacy table instead of the demo engine. '
+        + 'Example: SO-2001, 100000, 92000, 15000 — or with your system: SO-2001, 100000, 92000, 15000, SHIP')),
     h('div', { class: 'form-actions' }, loadBtn, runBtn),
     runStatus);
 
@@ -84,7 +86,7 @@ export function mountBatch(section) {
       fill(runStatus, icon('alert', { size: 16 }), h('span', {}, 'The legacy decision table is not ready yet. Try again in a moment.'));
       return;
     }
-    const { records, invalidRows } = parseBatchCsv(textarea.value);
+    const { records, invalidRows } = parseBatchCsv(textarea.value, { columns: ['externalDecision'] });
     if (!records.length && !invalidRows.length) {
       batch = null;
       runStatus.className = 'run-status is-error';
@@ -163,19 +165,34 @@ function resultsCard(batch) {
   const amountCell = (cents) => (cents > 0
     ? h('span', { class: 'batch-risk' }, formatDollars(cents))
     : h('span', { class: 'batch-risk is-zero' }, '—'));
+  // The "compared against" column: either the built-in demo modern engine, or the decision
+  // the user's own external system reported (tagged, since we have no trace for it).
+  const comparedCell = (r) => (r.modernSource === 'external'
+    ? h('div', { class: 'batch-compared' }, decisionLabel(r.modernDecision), h('span', { class: 'batch-tag' }, 'your system'))
+    : decisionLabel(r.modernDecision));
+  const hasExternal = batch.rows.some((r) => r.modernSource === 'external');
+  const row = (r) => h('tr', { class: r.status === 'DISCREPANCY' ? 'is-discrepancy' : '' },
+    h('th', { scope: 'row' }, h('code', {}, r.input.transactionId)),
+    h('td', {}, decisionLabel(r.legacyDecision)),
+    h('td', {}, comparedCell(r)),
+    h('td', {}, statusPill(r.status)),
+    h('td', {}, amountCell(r.amountAtRisk)));
+  const tableScroll = h('div', { class: 'table-scroll' },
+    h('table', { class: 'data-table' },
+      h('thead', {}, h('tr', {}, ...['Order', 'Legacy', 'Modern / your system', 'Status', 'Amount at risk'].map((col) => h('th', { scope: 'col' }, col)))),
+      h('tbody', {}, batch.rows.map(row))));
+  const externalNote = hasExternal
+    ? h('p', { class: 'field-hint batch-external-note' },
+      'Rows tagged “your system” were compared against the decision you supplied. An external '
+      + 'system’s internal reasoning is not available here, so only the legacy engine’s trace exists for those orders. '
+      + 'The built-in modern engine remains the demo for rows without a 5th column.')
+    : null;
   return h('section', { class: 'card', 'aria-labelledby': 'batch-results-title' },
     h('div', { class: 'card-head' },
       h('h3', { id: 'batch-results-title' }, 'Order results'),
       h('p', { class: 'card-meta' }, `${batch.totals.count} checked · ${batch.totals.discrepancies} changed`)),
-    h('div', { class: 'table-scroll' },
-      h('table', { class: 'data-table' },
-        h('thead', {}, h('tr', {}, ...['Order', 'Legacy', 'Modern', 'Status', 'Amount at risk'].map((col) => h('th', { scope: 'col' }, col)))),
-        h('tbody', {}, batch.rows.map((r) => h('tr', { class: r.status === 'DISCREPANCY' ? 'is-discrepancy' : '' },
-          h('th', { scope: 'row' }, h('code', {}, r.input.transactionId)),
-          h('td', {}, decisionLabel(r.legacyDecision)),
-          h('td', {}, decisionLabel(r.modernDecision)),
-          h('td', {}, statusPill(r.status)),
-          h('td', {}, amountCell(r.amountAtRisk))))))));
+    tableScroll,
+    externalNote);
 }
 
 function skippedNotice(batch) {

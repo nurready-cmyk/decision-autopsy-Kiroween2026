@@ -3,7 +3,8 @@ import { watch } from '../store.mjs';
 import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runTestSuite } from '../actions.mjs';
-import { formatCents, fieldLabel, formatPercent, formatTime, formatRaw } from '../format.mjs';
+import { boundarySweep } from '../../boundary.mjs';
+import { formatCents, formatDollars, fieldLabel, formatPercent, formatTime, formatRaw } from '../format.mjs';
 import { viewHeader, loadingState, tableErrorState, statusPill, decisionLabel, notice } from '../components.mjs';
 import { parityDonut } from '../charts.mjs';
 
@@ -32,7 +33,7 @@ export function mountLab(section) {
   const body = h('div', { class: 'view-body' });
   section.append(toolbar, body);
 
-  watch((s) => [s.tableStatus, s.suite, s.tableSource], (s) => {
+  watch((s) => [s.tableStatus, s.suite, s.tableSource, s.table], (s) => {
     runBtn.disabled = s.tableStatus !== 'ready';
     if (s.tableStatus === 'loading') return fill(body, loadingState('Loading the engines…'));
     if (s.tableStatus === 'error') return fill(body, tableErrorState(s.tableError));
@@ -42,7 +43,7 @@ export function mountLab(section) {
         h('span', {}, `Last run ${formatTime(s.suite.runAt)}, automatically when the page loaded.`));
     }
     const custom = s.tableSource === 'custom';
-    return fill(body, summary(s.suite), expectationsNote(custom), casesTable(s.suite, custom), invalidTable(s.suite));
+    return fill(body, summary(s.suite), boundaryCard(s.table), expectationsNote(custom), casesTable(s.suite, custom), invalidTable(s.suite));
   });
 }
 
@@ -89,6 +90,29 @@ function summary(suite) {
             h('li', { class: 'is-match' }, icon('checkCircle', { size: 16 }), h('span', {}, `${t.match} MATCH`), h('span', { class: 'legend-sub' }, 'engines agree')),
             h('li', { class: 'is-discrepancy' }, icon('alert', { size: 16 }), h('span', {}, `${t.discrepancy} DISCREPANCY`), h('span', { class: 'legend-sub' }, 'engines disagree'))),
           h('p', { class: 'field-hint parity-note' }, `Invalid-input checks: ${t.invalidPass} of ${t.invalidExecuted} rejected as expected (not counted in parity).`)))));
+}
+
+// Boundary sweep: a deterministic seeded set of orders clustered at the credit limit, run
+// through both engines, reporting how many decisions diverge and the smallest counterexample.
+function boundaryCard(table) {
+  if (!table) return null;
+  const sweep = boundarySweep(table, { count: 1000 });
+  const sm = sweep.smallest;
+  return h('section', { class: 'card', 'aria-labelledby': 'sweep-title' },
+    h('div', { class: 'card-head' },
+      h('h3', { id: 'sweep-title' }, 'Boundary sweep'),
+      h('p', { class: 'card-meta' }, `${sweep.total} seeded orders · seed ${sweep.seed}`)),
+    h('p', { class: 'card-lede' },
+      `A deterministic generator builds ${sweep.total} orders whose exposure lands within a few cents of the credit limit, then runs each through both engines. Same seed, same result every time.`),
+    h('div', { class: 'kpi-row', role: 'group', 'aria-label': 'Boundary sweep totals' },
+      kpiTile('batch', 'Orders swept', sweep.total),
+      kpiTile('alert', 'Divergences', sweep.divergences, sweep.divergences ? 'is-discrepancy' : 'is-match')),
+    sm
+      ? h('p', { class: 'field-hint' },
+        `Smallest counterexample: ${sm.input.transactionId} — exposure just ${formatCents(sm.overLimitBy)} over the limit, `
+        + `legacy ${sm.legacyDecision}, modern ${sm.modernDecision}, ${formatDollars(sm.amountAtRisk)} at risk. `
+        + 'This is the thinnest slice where the defect still flips the decision.')
+      : h('p', { class: 'field-hint' }, 'No divergence found across the swept range for this table.'));
 }
 
 function casesTable(suite, custom) {

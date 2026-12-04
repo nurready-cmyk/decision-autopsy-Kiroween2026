@@ -14,6 +14,9 @@ function rawId(raw) {
   return null;
 }
 
+// Decisions an external system may report for the "check your own system" mode.
+const EXTERNAL_DECISIONS = new Set(['HOLD', 'SHIP']);
+
 // runBatch(table, transactions)
 //   table        — the parsed legacy decision table (the legacy engine needs it; same arg
 //                  order as runLegacy/runSuite).
@@ -41,19 +44,47 @@ export function runBatch(table, transactions) {
       throw e;
     }
 
+    // Optional "check your own system" mode: a row may carry the decision the user's OWN
+    // (external) system reached for this order. When present, we compare the legacy table
+    // against that decision instead of the built-in demo modern engine. We have no trace for
+    // an external system — only the legacy trace exists — so only its decision is used.
+    const rawExternal = raw && typeof raw === 'object' ? raw.externalDecision : undefined;
+    let external = null;
+    if (rawExternal !== undefined && rawExternal !== null && String(rawExternal).trim() !== '') {
+      external = String(rawExternal).trim().toUpperCase();
+      if (!EXTERNAL_DECISIONS.has(external)) {
+        skipped.push({ index, transactionId: input.transactionId, code: 'BAD_EXTERNAL', field: 'externalDecision', reason: `externalDecision must be HOLD or SHIP, got "${rawExternal}"` });
+        return;
+      }
+    }
+
     // An evaluation error on one row (e.g. an overflowing COMPUTE in a custom table) skips
     // only that row with a reason; the rest of the batch still produces totals.
     try {
       const legacy = runLegacy(table, input);
-      const modern = runModern(input);
-      const comparison = compareResults(legacy, modern);
-      const risk = assessRisk(legacy, modern, input);
+      let modernDecision;
+      let modernSource;
+      let status;
+      let risk;
+      if (external) {
+        modernDecision = external;
+        modernSource = 'external';
+        status = legacy.decision === external ? 'MATCH' : 'DISCREPANCY';
+        risk = assessRisk(legacy, { decision: external }, input);
+      } else {
+        const modern = runModern(input);
+        modernDecision = modern.decision;
+        modernSource = 'demo-engine';
+        status = compareResults(legacy, modern).status;
+        risk = assessRisk(legacy, modern, input);
+      }
 
       rows.push(Object.freeze({
         input,
         legacyDecision: legacy.decision,
-        modernDecision: modern.decision,
-        status: comparison.status,
+        modernDecision,
+        modernSource,
+        status,
         amountAtRisk: risk.amountAtRisk,
       }));
     } catch (e) {
