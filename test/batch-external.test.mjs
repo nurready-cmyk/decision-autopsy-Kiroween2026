@@ -49,3 +49,16 @@ test('end-to-end: a pasted 5-column row flows through parse + runBatch', () => {
   assert.equal(rows[0].status, 'DISCREPANCY');
   assert.equal(rows[0].amountAtRisk, 1500000);
 });
+
+test('a discrepancy can carry $0 at risk (external HOLD on a within-limit order)', () => {
+  // Exposure $20,000 is far below the $100,000 limit, so the legacy table SHIPs; the external
+  // system says HOLD. Decisions differ (DISCREPANCY) but nothing is wrongly released.
+  const within = { transactionId: 'W', creditLimit: 10000000, outstandingBalance: 1000000, shipmentValue: 1000000 };
+  const { rows } = runBatch(table, [{ ...within, externalDecision: 'HOLD' }]);
+  assert.equal(rows[0].legacyDecision, 'SHIP');
+  assert.equal(rows[0].modernDecision, 'HOLD');
+  assert.equal(rows[0].status, 'DISCREPANCY');
+  assert.equal(rows[0].amountAtRisk, 0);
+  // So the "money released" count must use amountAtRisk > 0, not the discrepancy count.
+  assert.equal(rows.filter((r) => r.amountAtRisk > 0).length, 0);
+});

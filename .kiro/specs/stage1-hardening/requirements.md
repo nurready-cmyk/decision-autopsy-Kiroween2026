@@ -1,6 +1,6 @@
 # Requirements — Stage 1 Hardening (bugfix spec)
 
-Correctness and honesty fixes found in a pre-hackathon audit (see `docs/AUDIT.md`,
+Correctness and honesty fixes found in a pre-submission audit (see `docs/AUDIT.md`,
 `docs/AUDIT-2.md`). Business invariants are unchanged: money is integer cents, the
 GOLDEN HOLD/SHIP divergence stands, and `exposure == limit` means SHIP.
 

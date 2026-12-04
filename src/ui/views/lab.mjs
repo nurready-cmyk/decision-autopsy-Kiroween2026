@@ -107,12 +107,22 @@ function boundaryCard(table) {
     h('div', { class: 'kpi-row', role: 'group', 'aria-label': 'Boundary sweep totals' },
       kpiTile('batch', 'Orders swept', sweep.total),
       kpiTile('alert', 'Divergences', sweep.divergences, sweep.divergences ? 'is-discrepancy' : 'is-match')),
-    sm
-      ? h('p', { class: 'field-hint' },
-        `Smallest counterexample: ${sm.input.transactionId} — exposure just ${formatCents(sm.overLimitBy)} over the limit, `
-        + `legacy ${sm.legacyDecision}, modern ${sm.modernDecision}, ${formatDollars(sm.amountAtRisk)} at risk. `
-        + 'This is the thinnest slice where the defect still flips the decision.')
-      : h('p', { class: 'field-hint' }, 'No divergence found across the swept range for this table.'));
+    sm ? smallestNote(sm) : h('p', { class: 'field-hint' }, 'No divergence found across the swept range for this table.'));
+}
+
+// Describe where the smallest counterexample's exposure sits relative to the limit, without
+// printing a misleading "$0.00 over" when a custom table holds exactly at the limit.
+function boundaryWhere(overLimitBy) {
+  if (overLimitBy > 0) return `just ${formatCents(overLimitBy)} over the limit`;
+  if (overLimitBy === 0) return 'exactly at the limit';
+  return `${formatCents(Math.abs(overLimitBy))} below the limit`;
+}
+
+function smallestNote(sm) {
+  return h('p', { class: 'field-hint' },
+    `Smallest counterexample: ${sm.input.transactionId} — exposure ${boundaryWhere(sm.overLimitBy)}, `
+    + `legacy ${sm.legacyDecision}, modern ${sm.modernDecision}, ${formatDollars(sm.amountAtRisk)} at risk. `
+    + 'This is the smallest gap at which the two engines still disagree.');
 }
 
 function casesTable(suite, custom) {

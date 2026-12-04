@@ -41,6 +41,20 @@ function errorMessage(e) {
 
 const sameInput = (a, b) => Boolean(a && b) && FIELDS.every((f) => a[f] === b[f]);
 
+// A verdict link that jumps to the scenario form and focuses it, so the input stays easy to
+// reach even when the verdict is shown above the form on small screens.
+function editValuesLink() {
+  const btn = h('button', { type: 'button', class: 'text-link verdict-edit-link' },
+    icon('edit', { size: 14 }), h('span', {}, 'Edit values'));
+  btn.addEventListener('click', () => {
+    const el = document.getElementById('f-creditLimit') || document.getElementById('f-transactionId');
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.focus({ preventScroll: true });
+  });
+  return btn;
+}
+
 export function mountAnalysis(section) {
   section.append(viewHeader('analysis', 'Analysis',
     'Edit any value to compare both engines instantly — the verdict and money at risk update as you type.'));
@@ -244,7 +258,10 @@ function scenarioForm() {
         tableStatus === 'loading' ? 'The legacy decision table is still loading…' : 'The legacy decision table is unavailable.');
       return;
     }
-    if (analysis && sameInput(input, analysis.input)) {
+    if (analysis && !analysis.error && sameInput(input, analysis.input)) {
+      // The current input matches the shown analysis, so the verdict is current, not stale —
+      // clear any dirty flag left by a transient invalid value that was then restored.
+      markInputsDirty(false);
       formMessage.className = 'form-message';
       fill(formMessage);
       return;
@@ -385,6 +402,7 @@ function renderVerdict(root, s) {
     match && differences.length ? supportingDifferences(a) : null,
     technicalDetails(a),
     h('div', { class: 'verdict-links' },
+      editValuesLink(),
       h('a', { class: 'text-link', href: '#/evidence' }, 'Open the evidence', icon('arrowRight', { size: 14 })),
       h('a', { class: 'text-link', href: '#/decision-table' }, `See rule ${a.legacy.trace.matchedRule} in the decision table`, icon('arrowRight', { size: 14 }))),
     h('p', { class: 'sr-only', role: 'status' }, `Analysis complete: ${match ? 'match' : 'discrepancy detected'}.`));

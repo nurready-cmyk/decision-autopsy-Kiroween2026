@@ -106,7 +106,8 @@ node --test        # 113 тестов, встроенный раннер Node, �
 
 Только то, что есть в репозитории — каждый пункт ведёт к файлам, которые можно открыть и проверить:
 
-- **Спецификации ведут работу.** Основная спецификация — в [`.kiro/specs/decision-autopsy/`](.kiro/specs/decision-autopsy/) ([требования](.kiro/specs/decision-autopsy/requirements.md), [дизайн](.kiro/specs/decision-autopsy/design.md), [задачи](.kiro/specs/decision-autopsy/tasks.md)); у предхакатонного раунда исправлений — отдельная спецификация с критериями приёмки в стиле EARS в [`.kiro/specs/stage1-hardening/`](.kiro/specs/stage1-hardening/).
+- **Сначала ядро, потом спецификация.** Разбор таблицы, два движка, сравнение и доказательства были собраны и протестированы первыми; затем Kiro написал спецификацию *по этой реальной архитектуре* — [требования](.kiro/specs/decision-autopsy/requirements.md), [дизайн](.kiro/specs/decision-autopsy/design.md), [задачи](.kiro/specs/decision-autopsy/tasks.md) в [`.kiro/specs/decision-autopsy/`](.kiro/specs/decision-autopsy/).
+- **Раунд исправлений — сначала спецификация.** Для предотправочного раунда исправлений спецификация с критериями приёмки в стиле EARS была написана *до* самих правок, в [`.kiro/specs/stage1-hardening/`](.kiro/specs/stage1-hardening/).
 - **Steering держит единый курс.** [`.kiro/steering/product.md`](.kiro/steering/product.md) фиксирует бизнес-правила; [`.kiro/steering/tech.md`](.kiro/steering/tech.md) — ограничения (чистые ES-модули, без зависимостей и `package.json`, бизнес-код работает и в Node, и в браузере).
 
 Мы описываем только то, что есть в репозитории. Мы воскрешаем *идею* текстовой таблицы решений; настоящий исторический COBOL не исполняется. Дефект в новом движке намеренный — именно его продукт и призван ловить.

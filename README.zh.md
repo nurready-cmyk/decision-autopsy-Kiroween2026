@@ -106,7 +106,8 @@ node --test        # 113 项测试，Node 内置运行器，无依赖
 
 只列出仓库里确有的东西 —— 每一项都链接到你可以打开核对的文件：
 
-- **规格说明驱动工作。** 主规格位于 [`.kiro/specs/decision-autopsy/`](.kiro/specs/decision-autopsy/)（[需求](.kiro/specs/decision-autopsy/requirements.md)、[设计](.kiro/specs/decision-autopsy/design.md)、[任务](.kiro/specs/decision-autopsy/tasks.md)）；黑客松前的修复轮次有自己的、采用 EARS 验收标准的修复规格，位于 [`.kiro/specs/stage1-hardening/`](.kiro/specs/stage1-hardening/)。
+- **先有核心引擎，后有规格。** 解析器、两个引擎、比较与证据是最先构建并测试的；随后 Kiro *依据这套真实架构* 编写了功能规格 —— [需求](.kiro/specs/decision-autopsy/requirements.md)、[设计](.kiro/specs/decision-autopsy/design.md)、[任务](.kiro/specs/decision-autopsy/tasks.md)，位于 [`.kiro/specs/decision-autopsy/`](.kiro/specs/decision-autopsy/)。
+- **修复轮次先写规格。** 在提交前的修复轮次中，带 EARS 验收标准的修复规格是在动手修复*之前*写好的，位于 [`.kiro/specs/stage1-hardening/`](.kiro/specs/stage1-hardening/)。
 - **Steering 保持一致。** [`.kiro/steering/product.md`](.kiro/steering/product.md) 固定业务规则；[`.kiro/steering/tech.md`](.kiro/steering/tech.md) 固定约束（纯 ES 模块、无依赖、无 `package.json`，业务代码在 Node 与浏览器中都能运行）。
 
 我们只描述仓库里确有的东西。我们复活的是纯文本决策表这一*理念*；并不运行真正的历史 COBOL。新引擎中的迁移缺陷是故意设置的 —— 它正是本产品要捕捉的目标。

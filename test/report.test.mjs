@@ -50,3 +50,14 @@ test('batch report carries table provenance and lists structural + validation sk
   assert.deepEqual(r.skipped.map((s) => s.stage), ['structure', 'validation']);
   assert.equal(r.skipped[0].code, 'DUPLICATE_ID');
 });
+
+test('batch report records modernSource per row and explains it in the note', () => {
+  const base = runBatch(table, [golden, { ...golden, transactionId: 'EXT', externalDecision: 'SHIP' }]);
+  const r = buildBatchReport({
+    batch: { ...base, invalidRows: [] }, source: 'pasted', tableName: table.name,
+    tableSource: 'default', tableText: text, tableFingerprint: fp,
+  });
+  assert.deepEqual(r.results.map((x) => x.modernSource), ['demo-engine', 'external']);
+  assert.match(r.note, /modernSource/);
+  assert.match(r.note, /external/);
+});

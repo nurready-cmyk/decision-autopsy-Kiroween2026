@@ -145,7 +145,11 @@ function kpiRow(t) {
     kpiTile('analysis', 'Parity rate', formatPercent(t.parityRate), t.discrepancies ? '' : 'is-match'));
 }
 
-function parityCard(t) {
+function parityCard(batch) {
+  const t = batch.totals;
+  // Only orders that actually release money (amountAtRisk > 0) are counted here; a discrepancy
+  // that errs the safe way (e.g. legacy SHIP / modern HOLD) releases nothing.
+  const atRiskCount = batch.rows.filter((r) => r.amountAtRisk > 0).length;
   const donutTotals = { executed: t.count, match: t.matches, discrepancy: t.discrepancies, parityRate: t.parityRate };
   return h('section', { class: 'card lab-parity', 'aria-labelledby': 'batch-parity-title' },
     h('div', { class: 'card-head' },
@@ -158,7 +162,7 @@ function parityCard(t) {
           h('li', { class: 'is-match' }, icon('checkCircle', { size: 16 }), h('span', {}, `${t.matches} MATCH`), h('span', { class: 'legend-sub' }, 'engines agree')),
           h('li', { class: 'is-discrepancy' }, icon('alert', { size: 16 }), h('span', {}, `${t.discrepancies} DISCREPANCY`), h('span', { class: 'legend-sub' }, 'decision would change'))),
         h('p', { class: 'field-hint parity-note' },
-          `${formatDollars(t.totalAtRisk)} would be released by the new system across ${t.discrepancies} order${t.discrepancies === 1 ? '' : 's'}.`))));
+          `${formatDollars(t.totalAtRisk)} would be released across ${atRiskCount} order${atRiskCount === 1 ? '' : 's'} that the old system would hold.`))));
 }
 
 function resultsCard(batch) {
@@ -232,7 +236,7 @@ function downloadCard(batch) {
 function dashboard(batch) {
   return h('div', { class: 'batch-dashboard' },
     kpiRow(batch.totals),
-    parityCard(batch.totals),
+    parityCard(batch),
     resultsCard(batch),
     (batch.skipped.length || (batch.invalidRows && batch.invalidRows.length)) ? skippedNotice(batch) : null,
     downloadCard(batch));

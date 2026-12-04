@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { generateBoundaryCases, boundarySweep, DEFAULT_SEED } from '../src/boundary.mjs';
 import { runLegacy } from '../src/legacy/engine.mjs';
 import { runModern } from '../src/modern/engine.mjs';
+import { parseTable } from '../src/legacy/parser.mjs';
 import { loadTable } from '../src/node/load-table.mjs';
 
 const table = await loadTable();
@@ -67,4 +68,24 @@ test('boundary sweep: >=1000 cases, finds divergences and a one-cent-over counte
 
 test('boundary sweep is deterministic', () => {
   assert.deepEqual(boundarySweep(table, { count: 500 }), boundarySweep(table, { count: 500 }));
+});
+
+test('boundary sweep: a table that holds AT the limit yields a counterexample exactly at the limit (overLimitBy 0)', () => {
+  // GE table: HOLD when exposure is at or above the limit. The smallest divergence is then at
+  // exposure == limit, so overLimitBy must be exactly 0 (the UI must say "exactly at the limit").
+  const geTable = parseTable(`TABLE GE
+ORDER LEFT-TO-RIGHT FIRST-MATCH
+COMPUTE EXPOSURE = OUTSTANDING-BALANCE + SHIPMENT-VALUE
+RULES | R1 ELSE
+CONDITIONS
+C1 EXPOSURE GE CREDIT-LIMIT | Y -
+ACTIONS
+A1 HOLD | X .
+A2 SHIP | . X
+END-TABLE`);
+  const sweep = boundarySweep(geTable, { count: 1000 });
+  assert.ok(sweep.divergences > 0);
+  assert.equal(sweep.smallest.overLimitBy, 0);
+  assert.equal(sweep.smallest.legacyDecision, 'HOLD');
+  assert.equal(sweep.smallest.modernDecision, 'SHIP');
 });

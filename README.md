@@ -106,7 +106,8 @@ We don't ask you to take our word for it. A built-in **Test Lab** runs every sce
 
 Only what is in the repository — each item links to files you can open and check:
 
-- **Specs drive the work.** The feature spec lives in [`.kiro/specs/decision-autopsy/`](.kiro/specs/decision-autopsy/) — [requirements](.kiro/specs/decision-autopsy/requirements.md), [design](.kiro/specs/decision-autopsy/design.md), [tasks](.kiro/specs/decision-autopsy/tasks.md). The pre-hackathon correctness round has its own bugfix spec with EARS acceptance criteria in [`.kiro/specs/stage1-hardening/`](.kiro/specs/stage1-hardening/).
+- **Core engine first, then the spec.** The parser, the two engines, the comparison and the evidence were built and tested first; Kiro then wrote the feature spec *from that real architecture* — [requirements](.kiro/specs/decision-autopsy/requirements.md), [design](.kiro/specs/decision-autopsy/design.md), [tasks](.kiro/specs/decision-autopsy/tasks.md) in [`.kiro/specs/decision-autopsy/`](.kiro/specs/decision-autopsy/).
+- **Hardening was spec-first.** For the pre-submission correctness round, the bugfix spec with EARS acceptance criteria was written *before* the fixes, in [`.kiro/specs/stage1-hardening/`](.kiro/specs/stage1-hardening/).
 - **Steering keeps it consistent.** [`.kiro/steering/product.md`](.kiro/steering/product.md) pins the business rules; [`.kiro/steering/tech.md`](.kiro/steering/tech.md) pins the constraints (vanilla ES modules, no dependencies, no `package.json`, business code runs in both Node and the browser).
 
 We describe only what is in the repo. We revive the *idea* of the plain-text decision table; we do not run authentic historical COBOL. The migration defect in the modern engine is deliberate — it is the thing the product is built to catch.

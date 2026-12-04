@@ -16,9 +16,12 @@ export function mountDecisionTable(section) {
   watch((s) => [s.tableStatus, s.table, s.analysis], (s) => {
     if (s.tableStatus === 'loading') return fill(body, loadingState('Loading the decision table…'));
     if (s.tableStatus === 'error') return fill(body, tableErrorState(s.tableError));
+    // An errored analysis carries no trace, so render the sheet unannotated (as if no analysis
+    // has run) rather than reading a missing legacy trace.
+    const analysis = s.analysis && !s.analysis.error ? s.analysis : null;
     return fill(body,
-      h('div', { class: 'table-intro' }, howToRead(s.table), latestRun(s.analysis)),
-      sheet(s.table, s.tableText, s.analysis),
+      h('div', { class: 'table-intro' }, howToRead(s.table), latestRun(analysis)),
+      sheet(s.table, s.tableText, analysis),
       h('details', { class: 'disclosure' },
         h('summary', {}, icon('chevron', { size: 16, className: 'disclosure-chevron' }), h('span', {}, 'View the source file (data/credit-hold.dtable)')),
         h('div', { class: 'disclosure-body' }, h('pre', { class: 'source' }, s.tableText))));

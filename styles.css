@@ -36,6 +36,9 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* The hidden attribute must win over component display rules (e.g. the collapsible table
+   editor sets display:flex); without this it would stay open and widen the page. */
+[hidden] { display: none !important; }
 
 /* overflow-x: hidden keeps the page free of a horizontal scrollbar on narrow viewports.
    The printed decision sheet stays fully viewable through its own internal scroller. */
@@ -169,6 +172,8 @@ main:focus-visible { box-shadow: none; }
 
 .text-link { display: inline-flex; align-items: center; gap: 5px; color: var(--teal-700); font-weight: 550; font-size: 0.88rem; text-decoration: none; }
 .text-link:hover { text-decoration: underline; }
+/* "Edit values" is a button styled as a text link; reset the native button chrome. */
+.verdict-edit-link { background: none; border: 0; padding: 0; margin: 0; cursor: pointer; font-family: inherit; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -707,10 +712,14 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
    stays high on the page; only stack it on top on genuinely narrow screens. */
 @media (max-width: 768px) {
   .shell { grid-template-columns: 1fr; }
-  .sidebar { position: static; height: auto; flex-direction: column; gap: 16px; padding: 16px clamp(16px, 4vw, 24px); }
+  .sidebar { position: static; height: auto; flex-direction: column; gap: 12px; padding: 12px clamp(16px, 4vw, 24px); min-width: 0; }
   .sidebar-foot { margin-top: 0; }
-  .nav { flex-direction: row; flex-wrap: wrap; gap: 6px; }
-  .nav-link { padding: 8px 12px; }
+  /* One horizontally scrollable row of links — never a second wrapped row that pushes the
+     content (and the verdict) down. */
+  .nav { flex-direction: row; flex-wrap: nowrap; gap: 6px; overflow-x: auto; min-width: 0; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .nav-link { padding: 8px 12px; flex: 0 0 auto; white-space: nowrap; }
+  /* Trim the sidebar header so the verdict sits near the top on phones. */
+  .project-label, .project-meta, .sidebar-credit { display: none; }
   .app-header { position: static; }
 }
 
@@ -727,6 +736,10 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
   .nav-link { padding: 7px 10px; font-size: 0.85rem; gap: 7px; }
   /* The evidence table scrolls inside its container rather than crushing three columns. */
   .evidence-table { min-width: 460px; }
+  /* Keep the Decision Table editor and printed sheet scrolling inside their own boxes so the
+     page never gains width at 375px. */
+  .dtable-edit-region, .dtable-editor { max-width: 100%; }
+  .sheet-figure, .sheet-scroll { max-width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

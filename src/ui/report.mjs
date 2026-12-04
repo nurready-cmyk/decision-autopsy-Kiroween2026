@@ -79,14 +79,18 @@ export function buildBatchReport({
       input: r.input,
       legacyDecision: r.legacyDecision,
       modernDecision: r.modernDecision,
+      modernSource: r.modernSource ?? 'demo-engine',
       status: r.status,
       amountAtRisk: r.amountAtRisk,
     })),
     skipped,
-    note: 'Integer cents. amountAtRisk is the shipment the modern engine would wrongly release '
-      + '(non-zero only when it SHIPS a transaction the legacy engine HOLDS). Skipped rows were not '
-      + 'computed: stage "structure" means a malformed or duplicate row rejected before either engine ran; '
-      + 'stage "validation" means the shared input validation rejected it. None are counted in parity or totals.',
+    note: 'Integer cents. amountAtRisk is the shipment that would be wrongly released when the compared '
+      + 'system SHIPS a transaction the legacy table HOLDS. The compared system is shown per row in '
+      + 'modernSource: "demo-engine" is the built-in modern engine; "external" is the HOLD/SHIP decision '
+      + 'you supplied for your own system (no trace exists for an external system — only the legacy trace does). '
+      + 'Skipped rows were not computed: stage "structure" means a malformed or duplicate row rejected before '
+      + 'either engine ran; stage "validation" means the shared input validation rejected it. None are counted '
+      + 'in parity or totals.',
   };
 }
 
