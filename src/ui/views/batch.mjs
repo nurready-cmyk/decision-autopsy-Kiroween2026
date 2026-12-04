@@ -7,7 +7,9 @@ import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runBatch } from '../../batch.mjs';
 import { parseBatchCsv, batchTemplateCsv, looksSemicolonSeparated, MAX_CSV_BYTES, MAX_BATCH_ROWS } from '../../batch-csv.mjs';
-import { SAMPLE_BATCH, sampleBatchCsv } from '../../sample-batch.mjs';
+import { SAMPLE_BATCH, sampleBatchCsv, faultyExternalSampleCsv } from '../../sample-batch.mjs';
+import { diagnoseExternal } from '../../cause-of-death.mjs';
+import { runLegacy } from '../../legacy/engine.mjs';
 import { formatDollars, formatPercent } from '../format.mjs';
 import {
   viewHeader, loadingState, tableErrorState, statusPill, decisionLabel, emptyState, notice,
@@ -32,6 +34,7 @@ export function mountBatch(section) {
   const runStatus = h('p', { class: 'run-status', 'aria-live': 'polite' });
   const loadBtn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('download'), h('span', {}, 'Load sample batch'));
   const runBtn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('play'), h('span', {}, 'Run batch'));
+  const exampleBtn = h('button', { type: 'button', class: 'btn btn-secondary' }, icon('download'), h('span', {}, 'Load faulty-system example'));
   const fileInput = h('input', { type: 'file', accept: '.csv,text/csv,text/plain', class: 'sr-only', id: 'batch-file' });
   // Input nested in the label so keyboard focus shows a ring on the button (.file-btn:focus-within).
   const fileLabel = h('label', { class: 'btn btn-secondary file-btn', for: 'batch-file' }, fileInput, icon('file'), h('span', {}, 'Choose CSV file'));
@@ -50,7 +53,7 @@ export function mountBatch(section) {
         'Format: transactionId, creditLimit, outstandingBalance, shipmentValue — amounts in dollars. '
         + 'Optional 5th column externalDecision (HOLD or SHIP) checks your OWN system against the legacy table instead of the demo engine. '
         + 'Example: SO-2001, 100000, 92000, 15000 — or with your system: SO-2001, 100000, 92000, 15000, SHIP')),
-    h('div', { class: 'form-actions' }, loadBtn, runBtn),
+    h('div', { class: 'form-actions' }, loadBtn, exampleBtn, runBtn),
     h('div', { class: 'form-actions' }, fileLabel, templateBtn),
     h('p', { class: 'field-hint' },
       'Choosing a CSV file reads it into the box above — in your browser only; nothing is uploaded. '
@@ -65,6 +68,11 @@ export function mountBatch(section) {
     fill(runStatus, icon('info', { size: 16 }),
       h('span', {}, `Loaded the sample batch (${SAMPLE_BATCH.length} orders). Select “Run batch” to evaluate them.`));
     textarea.focus();
+  });
+
+  exampleBtn.addEventListener('click', () => {
+    textarea.value = faultyExternalSampleCsv();
+    runBatchNow();
   });
 
   templateBtn.addEventListener('click', () => {
@@ -284,10 +292,52 @@ function downloadCard(batch) {
     status);
 }
 
+// "Cause of death": when the batch carries external decisions, diagnose how that external system
+// behaves. The "same as the legacy table" candidate uses the ACTIVE table via runLegacy, so a
+// custom table is honoured. Phrased as "consistent with N of N" — never proof.
+function causeOfDeathCard(batch) {
+  const externalRows = batch.rows
+    .filter((r) => r.modernSource === 'external')
+    .map((r) => ({ input: r.input, externalDecision: r.modernDecision }));
+  if (!externalRows.length) return null;
+
+  const { table } = store.get();
+  const dx = diagnoseExternal(externalRows, { legacyDecide: (input) => runLegacy(table, input).decision });
+  const nOfN = (c) => `consistent with ${c.explained} of ${dx.total}`;
+
+  const body = [];
+  if (dx.fits.length === 1) {
+    body.push(h('p', { class: 'cod-verdict' }, icon('analysis', { size: 16 }),
+      h('span', {}, h('strong', {}, dx.fits[0].label), ` — ${nOfN(dx.fits[0])}.`)));
+  } else if (dx.fits.length > 1) {
+    body.push(h('p', { class: 'cod-verdict' }, icon('alert', { size: 16 }),
+      h('span', {}, `${dx.fits.length} behaviours fit equally (each ${nOfN(dx.fits[0])}):`)));
+    body.push(h('ul', { class: 'health-list' }, dx.fits.map((f) => h('li', {}, f.label))));
+    if (dx.probe) {
+      const p = dx.probe.input;
+      body.push(h('p', { class: 'field-hint' },
+        `Probe order to tell them apart — credit limit ${formatDollars(p.creditLimit)}, balance ${formatDollars(p.outstandingBalance)}, shipment ${formatDollars(p.shipmentValue)}:`));
+      body.push(h('ul', { class: 'health-list' }, dx.probe.answers.map((a) => h('li', {}, `${a.label}: `, decisionLabel(a.decision)))));
+    }
+  } else {
+    body.push(h('p', { class: 'cod-verdict' }, icon('alert', { size: 16 }),
+      h('span', {}, `No single behaviour explains all ${dx.total}. Closest: `, h('strong', {}, dx.best.label), ` — ${nOfN(dx.best)}.`)));
+  }
+
+  return h('section', { class: 'card cause-of-death', 'aria-labelledby': 'cod-title' },
+    h('div', { class: 'card-head' },
+      h('h3', { id: 'cod-title' }, 'Cause of death'),
+      h('p', { class: 'card-meta' }, `${dx.total} external decision${dx.total === 1 ? '' : 's'}`)),
+    h('p', { class: 'card-lede' }, 'Which simple behaviour best explains the decisions your external system recorded in this batch.'),
+    ...body,
+    h('p', { class: 'field-hint' }, 'Consistent with the data, not proof — different systems can produce the same decisions on this batch.'));
+}
+
 function dashboard(batch) {
   return h('div', { class: 'batch-dashboard' },
     kpiRow(batch.totals),
     parityCard(batch),
+    causeOfDeathCard(batch),
     resultsCard(batch),
     (batch.skipped.length || (batch.invalidRows && batch.invalidRows.length)) ? skippedNotice(batch) : null,
     downloadCard(batch));

@@ -1,7 +1,7 @@
 # Tasks — Wave 3: "Cause of death"
 
-- [ ] 0. Spec committed on its own.
-- [ ] A. Pure `src/cause-of-death.mjs` (candidates, diagnose, probe) + `faultyExternalSampleCsv()`;
+- [x] 0. Spec committed on its own.
+- [x] A. Pure `src/cause-of-death.mjs` (candidates, diagnose, probe) + `faultyExternalSampleCsv()`;
       Batch Check "Cause of death" card + example button; tests (probe separates; none-fits;
       custom table). (A1–A9)
 - [ ] B. `test/properties.test.mjs`: legacy HOLD iff balance+shipment>limit; modern ignores
