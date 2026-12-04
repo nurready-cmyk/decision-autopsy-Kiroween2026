@@ -10,7 +10,7 @@
 
 **[🔆 Abrir la demo en vivo](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)** · [El problema](#-el-problema) · [Dinero en riesgo](#-cuánto-dinero-está-en-riesgo) · [Cómo funciona](#-cómo-funciona) · [La tabla revivida](#-la-tecnología-revivida-una-tabla-de-decisión-viva) · [Pruebas](#-compruébalo-tú-mismo) · [Hecho con Kiro](#-cómo-lo-construimos-con-kiro) · [Trabajemos juntos](#-trabajemos-juntos)
 
-Categoría: **Resurrection** &nbsp;·&nbsp; Estado: demo de hackathon (no es un producto terminado) &nbsp;·&nbsp; 72 pruebas pasan &nbsp;·&nbsp; Licencia MIT
+Categoría: **Resurrection** &nbsp;·&nbsp; Estado: demo de hackathon (no es un producto terminado) &nbsp;·&nbsp; 113 pruebas pasan &nbsp;·&nbsp; Licencia MIT
 
 ---
 
@@ -48,7 +48,7 @@ Este es el corazón del producto: no "reescribimos algo de código", sino **"sal
 Tres pasos simples — y el resultado se entiende sin ninguna formación técnica:
 
 1. **Introduce un pedido** (o carga el ejemplo listo / un lote entero).
-2. **Pulsa un botón.** Ambos sistemas deciden, de forma independiente.
+2. **Se actualiza mientras escribes.** Ambos motores se recalculan automáticamente en cada cambio — sin botón que pulsar (hay un botón “Ejecutar” si lo prefieres).
 3. **Ve las dos decisiones lado a lado** — con la razón exacta de la diferencia y el dinero en riesgo.
 
 ```mermaid
@@ -64,27 +64,52 @@ Los dos motores nunca ven el trabajo del otro. Un paso de comparación aparte ex
 
 ## 🔎 La tecnología revivida: una tabla de decisión viva
 
-Decision Autopsy revive una herramienta clásica y casi olvidada: la **tabla de decisión basada en reglas** — la sencilla hoja de reglas de sí/no (Y / N / –) que usaban los primeros sistemas empresariales. No solo dibujamos una imagen de ella. La aplicación **la lee de un archivo y la ejecuta de verdad** — y puedes ver exactamente qué regla se activó.
+Las tablas de decisión nunca desaparecieron — hoy siguen vivas en estándares como DMN. Lo que Decision Autopsy revive es la tabla más antigua, de texto plano y **una columna por regla**, al estilo de la familia DETAB de los años 60 (DETAB-X, presentada en 1962 por el Systems Group de CODASYL; más tarde el preprocesador DETAB/65 compilaba esas tablas a COBOL): la sencilla hoja de reglas de sí/no (Y / N / –) de los primeros sistemas empresariales. Está **inspirada en ese estilo, no es una reproducción auténtica**, y no ejecuta ningún COBOL histórico. No solo dibujamos una imagen de ella — la aplicación **la lee de un archivo y la ejecuta directamente**, y puedes ver exactamente qué regla se activó.
 
 ![La tabla de decisión, leída de un archivo y ejecutada, con la regla coincidente resaltada](docs/screenshots/decision-table.png)
 
 Incluso puedes **reescribir las reglas tú mismo** dentro de la aplicación y ver cómo cambian las decisiones — la prueba de que es un motor real y general, no lógica programada a mano para un solo ejemplo. Eso también lo hace útil para empresas cuyas reglas solo viven en papel o en la cabeza de alguien: escribe la regla como una tabla y comprueba si el software nuevo todavía la sigue.
 
+## ▶️ Ejecutar en local
+
+Es un sitio estático — sin compilación ni dependencias. Desde la carpeta del proyecto, sírvelo por HTTP y ábrelo en el navegador:
+
+```
+python3 -m http.server 8000
+```
+
+Luego abre **http://localhost:8000**. Sirve cualquier servidor de archivos estáticos; debe servirse por HTTP (no abrirse como ruta `file://`) para que el navegador cargue los módulos ES y obtenga la tabla de decisión con `fetch` bajo la Content-Security-Policy estricta.
+
+Ejecuta todo el conjunto de pruebas con:
+
+```
+node --test        # 113 pruebas, el ejecutor integrado de Node, sin dependencias
+```
+
+## ⏱ Recorrido para el jurado en 60 segundos
+
+1. **Analysis** abre con el escenario GOLDEN: heredado **RETENER**, moderno **ENVIAR**, **$15,000 en riesgo**, con una causa raíz de una línea en lenguaje claro arriba. Cambia cualquier importe — el veredicto se actualiza mientras escribes.
+2. **Batch Check → Load sample batch → Run batch:** 24 pedidos, 5 decisiones cambian, **$92,500 en riesgo**. Añade una 5.ª columna (`HOLD` o `SHIP`) para comprobar *tu propio* sistema contra la tabla heredada en lugar del motor de demostración.
+3. **Decision Table:** las reglas se leen de un archivo y se ejecutan, con la regla coincidente resaltada. Edita una regla y observa cómo Analysis y Batch Check la siguen.
+4. **Evidence:** exactamente qué leyó, calculó y decidió cada motor, lado a lado.
+5. **Test Lab:** cada escenario por los motores reales, más un barrido de 1.000 pedidos junto al límite con el contraejemplo más pequeño de un céntimo.
+
 ## 🧪 Compruébalo tú mismo
 
-No te pedimos que confíes en nuestra palabra. Un **Test Lab** integrado ejecuta cada escenario con los motores reales, directamente en tu navegador, y 72 pruebas automáticas respaldan la lógica.
+No te pedimos que confíes en nuestra palabra. Un **Test Lab** integrado ejecuta cada escenario con los motores reales, directamente en tu navegador, más un barrido determinista de 1.000 pedidos junto al límite que reporta el contraejemplo más pequeño, de un céntimo por encima — y 113 pruebas automáticas respaldan la lógica.
 
 ![El panel del Test Lab: pass/fail, match/discrepancy y la tasa de paridad](docs/screenshots/test-lab.png)
 
-Cada resultado se puede exportar como informe de auditoría JSON y compartir directamente por **WhatsApp, Telegram o correo** como un resumen breve con el enlace en vivo.
+**Qué puedes exportar:** el informe de auditoría de un pedido (JSON — la entrada, las trazas de ambos motores, la comparación, tu revisión y el código fuente de la tabla de decisión con su SHA-256) y el informe de lote (JSON — las decisiones de cada pedido, su estado y el dinero en riesgo, los totales y las filas omitidas). **Qué puedes compartir:** un resumen de texto de una línea y el enlace en vivo, abiertos en **WhatsApp, Telegram o correo** — nunca el propio archivo JSON.
 
 ## 🛠 Cómo lo construimos con Kiro
 
-- Primero construimos y probamos el **motor central** (el analizador, los dos motores, la comparación, la evidencia).
-- Luego Kiro escribió las **especificaciones** del proyecto — requisitos, diseño y tareas — a partir de la arquitectura real, y esas especificaciones guiaron la interfaz y las etapas de publicación.
-- Los **archivos de steering** mantuvieron el trabajo coherente entre etapas.
+Solo lo que está en el repositorio — cada punto enlaza a archivos que puedes abrir y verificar:
 
-Describimos solo las funciones de Kiro que realmente usamos. Revivimos la *idea* de la tabla de decisión; no afirmamos ejecutar COBOL histórico auténtico. El defecto de migración en el motor moderno es deliberado — es precisamente lo que el producto está hecho para detectar.
+- **Las especificaciones guían el trabajo.** La especificación principal está en [`.kiro/specs/decision-autopsy/`](.kiro/specs/decision-autopsy/) ([requisitos](.kiro/specs/decision-autopsy/requirements.md), [diseño](.kiro/specs/decision-autopsy/design.md), [tareas](.kiro/specs/decision-autopsy/tasks.md)); la ronda de correcciones previa al hackathon tiene su propia especificación con criterios de aceptación en estilo EARS en [`.kiro/specs/stage1-hardening/`](.kiro/specs/stage1-hardening/).
+- **El steering mantiene la coherencia.** [`.kiro/steering/product.md`](.kiro/steering/product.md) fija las reglas de negocio; [`.kiro/steering/tech.md`](.kiro/steering/tech.md) fija las restricciones (módulos ES puros, sin dependencias ni `package.json`, código de negocio que corre tanto en Node como en el navegador).
+
+Describimos solo lo que está en el repositorio. Revivimos la *idea* de la tabla de decisión de texto plano; no ejecutamos COBOL histórico auténtico. El defecto de migración en el motor moderno es deliberado — es precisamente lo que el producto está hecho para detectar.
 
 ## 🤝 Trabajemos juntos
 
@@ -106,7 +131,7 @@ Verificación de decisiones de negocio · modernización de sistemas heredados �
 HTML, CSS, JavaScript puro (módulos ES), ejecutor de pruebas integrado de Node.js, localStorage del navegador. Sin frameworks, sin servidor, sin base de datos, sin IA externa. Funciona como sitio estático en GitHub Pages.
 
 ```
-node --test     # ejecutar todo el conjunto de pruebas (72 pruebas)
+node --test     # ejecutar todo el conjunto de pruebas (113 pruebas)
 ```
 
 ### Estado
