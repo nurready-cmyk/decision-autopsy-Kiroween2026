@@ -22,8 +22,10 @@ export const store = createStore({
   table: null, // the ACTIVE parsed legacy table — read by Analysis and Batch alike
   tableText: '', // source text of the active table
   tableSource: 'default', // default | custom — which legacy table is active
+  tableFingerprint: '', // SHA-256 of the active table text (identifies the rules in force)
   defaultText: '', // shipped default source, kept so "Reset to default" needs no re-fetch
   tableError: null,
+  tableRestoreWarning: null, // set if a saved custom table failed to load and was discarded
   suite: null, // latest test-suite run (page load or manual)
   analysis: null, // latest decision analysis
   inputsDirty: false, // form edited since the latest analysis

@@ -6,16 +6,14 @@ import { store, watch } from '../store.mjs';
 import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runBatch } from '../../batch.mjs';
+import { parseBatchCsv } from '../../batch-csv.mjs';
 import { SAMPLE_BATCH } from '../../sample-batch.mjs';
-import { dollarsToCents } from '../../input.mjs';
 import { formatDollars, formatPercent } from '../format.mjs';
 import {
   viewHeader, loadingState, tableErrorState, statusPill, decisionLabel, emptyState, notice,
 } from '../components.mjs';
 import { parityDonut } from '../charts.mjs';
 import { buildBatchReport, batchReportFileName, downloadJSON } from '../report.mjs';
-
-const MONEY_COLS = ['creditLimit', 'outstandingBalance', 'shipmentValue'];
 
 // cents -> plain dollar text with no grouping ("100000" or "100000.50"), for the CSV textarea.
 function centsToDollarText(cents) {
@@ -31,31 +29,7 @@ function sampleCsv() {
     .join('\n');
 }
 
-// Parse pasted CSV (dollars) into raw records with money in integer cents, ready for runBatch.
-// Each money cell is converted with the shared dollarsToCents; a cell that will not convert is
-// kept as its raw text (and a missing cell left absent) so runBatch's shared input validation
-// rejects the row with a reason. Blank lines and an optional header line are ignored.
-function parseBatchCsv(text) {
-  const records = [];
-  for (const line of String(text).split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (trimmed === '') continue;
-    const cells = trimmed.split(',').map((cell) => cell.trim());
-    if ((cells[0] ?? '').toLowerCase() === 'transactionid') continue; // header row
-    const record = { transactionId: cells[0] ?? '' };
-    MONEY_COLS.forEach((field, i) => {
-      const raw = cells[i + 1];
-      if (raw === undefined || raw === '') return; // leave absent → validation reports MISSING
-      try {
-        record[field] = dollarsToCents(raw, field);
-      } catch {
-        record[field] = raw; // keep the bad text; shared validation will reject it
-      }
-    });
-    records.push(record);
-  }
-  return records;
-}
+// CSV tokenizing and structural validation live in the shared, tested src/batch-csv.mjs module.
 
 export function mountBatch(section) {
   section.append(viewHeader('batch-check', 'Batch Check',
@@ -81,7 +55,9 @@ export function mountBatch(section) {
       h('label', { class: 'field-label', for: 'batch-input' }, 'Orders (CSV)'),
       textarea,
       h('p', { class: 'field-hint', id: 'batch-format' },
-        'Format: transactionId, creditLimit, outstandingBalance, shipmentValue — amounts in dollars. Example: SO-2001, 100000, 92000, 15000')),
+        'Format: transactionId, creditLimit, outstandingBalance, shipmentValue — amounts in dollars. '
+        + 'Optional 5th column externalDecision (HOLD or SHIP) checks your OWN system against the legacy table instead of the demo engine. '
+        + 'Example: SO-2001, 100000, 92000, 15000 — or with your system: SO-2001, 100000, 92000, 15000, SHIP')),
     h('div', { class: 'form-actions' }, loadBtn, runBtn),
     runStatus);
 
@@ -95,40 +71,62 @@ export function mountBatch(section) {
     textarea.focus();
   });
 
-  runBtn.addEventListener('click', () => {
+  const emptyBatchState = () => emptyState({
+    iconName: 'batch',
+    title: 'No batch run yet',
+    body: 'Load the sample batch or paste your own orders, then select “Run batch” to compare every order across both engines.',
+  });
+
+  // Run the current textarea contents against the active table and render the dashboard.
+  // Used both by the Run button and by the automatic recompute when the active table changes.
+  function runBatchNow({ recomputed = false } = {}) {
     const { table, tableStatus } = store.get();
     if (tableStatus !== 'ready') {
       runStatus.className = 'run-status is-error';
-      return fill(runStatus, icon('alert', { size: 16 }), h('span', {}, 'The legacy decision table is not ready yet. Try again in a moment.'));
+      fill(runStatus, icon('alert', { size: 16 }), h('span', {}, 'The legacy decision table is not ready yet. Try again in a moment.'));
+      return;
     }
-    const records = parseBatchCsv(textarea.value);
-    if (!records.length) {
+    const { records, invalidRows } = parseBatchCsv(textarea.value, { columns: ['externalDecision'] });
+    if (!records.length && !invalidRows.length) {
+      batch = null;
       runStatus.className = 'run-status is-error';
-      return fill(runStatus, icon('alert', { size: 16 }), h('span', {}, 'Enter at least one order, or load the sample batch.'));
+      fill(runStatus, icon('alert', { size: 16 }), h('span', {}, 'Enter at least one order, or load the sample batch.'));
+      fill(body, emptyBatchState());
+      return;
     }
     const source = textarea.value.trim() === sampleCsv() ? 'sample' : 'pasted';
-    batch = { ...runBatch(table, records), source };
+    batch = { ...runBatch(table, records), source, invalidRows };
+    lastTable = table;
     const t = batch.totals;
+    const skippedCount = invalidRows.length + batch.skipped.length;
     runStatus.className = 'run-status is-success';
     const changed = `${t.discrepancies} decision${t.discrepancies === 1 ? '' : 's'} would change`;
-    const skippedNote = batch.skipped.length ? `, ${batch.skipped.length} skipped` : '';
+    const skippedNote = skippedCount ? `, ${skippedCount} skipped` : '';
+    const prefix = recomputed ? 'Recomputed for the updated table' : 'Batch complete';
     fill(runStatus, icon('checkCircle', { size: 16 }),
-      h('span', {}, `Batch complete: ${t.count} order${t.count === 1 ? '' : 's'} checked, ${changed}, ${formatDollars(t.totalAtRisk)} at risk${skippedNote}.`));
+      h('span', {}, `${prefix}: ${t.count} order${t.count === 1 ? '' : 's'} checked, ${changed}, ${formatDollars(t.totalAtRisk)} at risk${skippedNote}.`));
     fill(body, dashboard(batch));
-    return undefined;
-  });
+  }
 
-  watch((s) => [s.tableStatus], (s) => {
+  runBtn.addEventListener('click', () => { runBatchNow(); });
+
+  let lastTable = store.get().table;
+  watch((s) => [s.tableStatus, s.table], (s) => {
     runBtn.disabled = s.tableStatus !== 'ready';
     loadBtn.disabled = s.tableStatus === 'error';
+
+    // The active table changed (edited or reset): any existing results were computed against
+    // the previous rules, so recompute them if we can, otherwise drop the stale dashboard.
+    if (s.table !== lastTable) {
+      lastTable = s.table;
+      if (batch && s.tableStatus === 'ready') { runBatchNow({ recomputed: true }); return; }
+      batch = null;
+    }
+
     if (batch) return; // keep results once produced
     if (s.tableStatus === 'loading') return fill(body, loadingState('Loading the engines…'));
     if (s.tableStatus === 'error') return fill(body, tableErrorState(s.tableError));
-    return fill(body, emptyState({
-      iconName: 'batch',
-      title: 'No batch run yet',
-      body: 'Load the sample batch or paste your own orders, then select “Run batch” to compare every order across both engines.',
-    }));
+    return fill(body, emptyBatchState());
   });
 }
 
@@ -147,7 +145,11 @@ function kpiRow(t) {
     kpiTile('analysis', 'Parity rate', formatPercent(t.parityRate), t.discrepancies ? '' : 'is-match'));
 }
 
-function parityCard(t) {
+function parityCard(batch) {
+  const t = batch.totals;
+  // Only orders that actually release money (amountAtRisk > 0) are counted here; a discrepancy
+  // that errs the safe way (e.g. legacy SHIP / modern HOLD) releases nothing.
+  const atRiskCount = batch.rows.filter((r) => r.amountAtRisk > 0).length;
   const donutTotals = { executed: t.count, match: t.matches, discrepancy: t.discrepancies, parityRate: t.parityRate };
   return h('section', { class: 'card lab-parity', 'aria-labelledby': 'batch-parity-title' },
     h('div', { class: 'card-head' },
@@ -160,34 +162,53 @@ function parityCard(t) {
           h('li', { class: 'is-match' }, icon('checkCircle', { size: 16 }), h('span', {}, `${t.matches} MATCH`), h('span', { class: 'legend-sub' }, 'engines agree')),
           h('li', { class: 'is-discrepancy' }, icon('alert', { size: 16 }), h('span', {}, `${t.discrepancies} DISCREPANCY`), h('span', { class: 'legend-sub' }, 'decision would change'))),
         h('p', { class: 'field-hint parity-note' },
-          `${formatDollars(t.totalAtRisk)} would be released by the new system across ${t.discrepancies} order${t.discrepancies === 1 ? '' : 's'}.`))));
+          `${formatDollars(t.totalAtRisk)} would be released across ${atRiskCount} order${atRiskCount === 1 ? '' : 's'} that the old system would hold.`))));
 }
 
 function resultsCard(batch) {
   const amountCell = (cents) => (cents > 0
     ? h('span', { class: 'batch-risk' }, formatDollars(cents))
     : h('span', { class: 'batch-risk is-zero' }, '—'));
+  // The "compared against" column: either the built-in demo modern engine, or the decision
+  // the user's own external system reported (tagged, since we have no trace for it).
+  const comparedCell = (r) => (r.modernSource === 'external'
+    ? h('div', { class: 'batch-compared' }, decisionLabel(r.modernDecision), h('span', { class: 'batch-tag' }, 'your system'))
+    : decisionLabel(r.modernDecision));
+  const hasExternal = batch.rows.some((r) => r.modernSource === 'external');
+  const row = (r) => h('tr', { class: r.status === 'DISCREPANCY' ? 'is-discrepancy' : '' },
+    h('th', { scope: 'row' }, h('code', {}, r.input.transactionId)),
+    h('td', {}, decisionLabel(r.legacyDecision)),
+    h('td', {}, comparedCell(r)),
+    h('td', {}, statusPill(r.status)),
+    h('td', {}, amountCell(r.amountAtRisk)));
+  const tableScroll = h('div', { class: 'table-scroll' },
+    h('table', { class: 'data-table' },
+      h('thead', {}, h('tr', {}, ...['Order', 'Legacy', 'Modern / your system', 'Status', 'Amount at risk'].map((col) => h('th', { scope: 'col' }, col)))),
+      h('tbody', {}, batch.rows.map(row))));
+  const externalNote = hasExternal
+    ? h('p', { class: 'field-hint batch-external-note' },
+      'Rows tagged “your system” were compared against the decision you supplied. An external '
+      + 'system’s internal reasoning is not available here, so only the legacy engine’s trace exists for those orders. '
+      + 'The built-in modern engine remains the demo for rows without a 5th column.')
+    : null;
   return h('section', { class: 'card', 'aria-labelledby': 'batch-results-title' },
     h('div', { class: 'card-head' },
       h('h3', { id: 'batch-results-title' }, 'Order results'),
       h('p', { class: 'card-meta' }, `${batch.totals.count} checked · ${batch.totals.discrepancies} changed`)),
-    h('div', { class: 'table-scroll' },
-      h('table', { class: 'data-table' },
-        h('thead', {}, h('tr', {}, ...['Order', 'Legacy', 'Modern', 'Status', 'Amount at risk'].map((col) => h('th', { scope: 'col' }, col)))),
-        h('tbody', {}, batch.rows.map((r) => h('tr', { class: r.status === 'DISCREPANCY' ? 'is-discrepancy' : '' },
-          h('th', { scope: 'row' }, h('code', {}, r.input.transactionId)),
-          h('td', {}, decisionLabel(r.legacyDecision)),
-          h('td', {}, decisionLabel(r.modernDecision)),
-          h('td', {}, statusPill(r.status)),
-          h('td', {}, amountCell(r.amountAtRisk))))))));
+    tableScroll,
+    externalNote);
 }
 
-function skippedNotice(skipped) {
+function skippedNotice(batch) {
+  const invalid = batch.invalidRows ?? [];
+  const all = [...invalid, ...batch.skipped];
   return notice('warning', 'alert',
-    h('p', {}, h('strong', {}, `Skipped (invalid): ${skipped.length}`),
-      h('span', {}, ' — these rows failed the shared input validation and are excluded from parity and totals.')),
+    h('p', {}, h('strong', {}, `Skipped: ${all.length}`),
+      h('span', {}, ' — these rows were not computed and are excluded from parity and totals. Malformed rows'
+        + ' (wrong number of cells or a duplicate transaction ID) are rejected before either engine runs;'
+        + ' the rest failed the shared input validation.')),
     h('ul', { class: 'batch-skip-list' },
-      skipped.map((s) => h('li', {},
+      all.map((s) => h('li', {},
         h('code', {}, s.transactionId ? s.transactionId : `row ${s.index + 1}`),
         h('span', {}, ` — ${s.reason}`)))));
 }
@@ -196,8 +217,10 @@ function downloadCard(batch) {
   const status = h('p', { class: 'download-status', 'aria-live': 'polite' });
   const btn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('download'), h('span', {}, 'Download batch report (JSON)'));
   btn.addEventListener('click', () => {
-    const { table } = store.get();
-    const report = buildBatchReport({ batch, source: batch.source, tableName: table?.name });
+    const { table, tableSource, tableText, tableFingerprint } = store.get();
+    const report = buildBatchReport({
+      batch, source: batch.source, tableName: table?.name, tableSource, tableText, tableFingerprint,
+    });
     const name = batchReportFileName(report);
     downloadJSON(name, report);
     status.className = 'download-status is-success';
@@ -213,8 +236,8 @@ function downloadCard(batch) {
 function dashboard(batch) {
   return h('div', { class: 'batch-dashboard' },
     kpiRow(batch.totals),
-    parityCard(batch.totals),
+    parityCard(batch),
     resultsCard(batch),
-    batch.skipped.length ? skippedNotice(batch.skipped) : null,
+    (batch.skipped.length || (batch.invalidRows && batch.invalidRows.length)) ? skippedNotice(batch) : null,
     downloadCard(batch));
 }

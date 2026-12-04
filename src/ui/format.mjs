@@ -28,7 +28,7 @@ const LABELS = {
 };
 
 export function fieldLabel(name) {
-  if (LABELS[name]) return LABELS[name];
+  if (Object.hasOwn(LABELS, name)) return LABELS[name];
   const words = String(name).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -39,7 +39,7 @@ const OP_WORDS = { '>': 'is above', '>=': 'is at or above', '<': 'is below', '<=
 export function humanizeExpression(expression) {
   const text = String(expression)
     .replace(/[<>!=]=?/g, (op) => OP_WORDS[op] ?? op)
-    .replace(/\b[a-z][A-Za-z0-9]*\b/g, (id) => (LABELS[id] || /[A-Z]/.test(id) ? fieldLabel(id).toLowerCase() : id));
+    .replace(/\b[a-z][A-Za-z0-9]*\b/g, (id) => (Object.hasOwn(LABELS, id) || /[A-Z]/.test(id) ? fieldLabel(id).toLowerCase() : id));
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -76,4 +76,5 @@ export function formatRaw(value) {
 }
 
 const DECISION_PHRASES = { HOLD: 'hold the shipment for credit review', SHIP: 'release the shipment' };
-export const decisionPhrase = (decision) => DECISION_PHRASES[decision] ?? `return ${decision}`;
+export const decisionPhrase = (decision) =>
+  (Object.hasOwn(DECISION_PHRASES, decision) ? DECISION_PHRASES[decision] : `return ${decision}`);

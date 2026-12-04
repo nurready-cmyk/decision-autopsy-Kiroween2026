@@ -36,6 +36,9 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* The hidden attribute must win over component display rules (e.g. the collapsible table
+   editor sets display:flex); without this it would stay open and widen the page. */
+[hidden] { display: none !important; }
 
 /* overflow-x: hidden keeps the page free of a horizontal scrollbar on narrow viewports.
    The printed decision sheet stays fully viewable through its own internal scroller. */
@@ -117,6 +120,8 @@ code { font-size: 0.86em; }
 .sidebar-status[data-state="ready"] .icon { color: #67C79B; }
 .sidebar-status[data-state="error"] { color: #F0B6B2; }
 .sidebar-status[data-state="error"] .icon { color: #E58A85; }
+.sidebar-warning { display: flex; align-items: flex-start; gap: 8px; font-size: 0.78rem; color: #F0B6B2; }
+.sidebar-warning .icon { color: #E58A85; margin-top: 1px; flex: none; }
 .sidebar-note { display: flex; align-items: flex-start; gap: 8px; font-size: 0.78rem; color: #8C99B2; }
 .sidebar-note .icon { color: #67C79B; margin-top: 1px; }
 .sidebar-credit { font-size: 0.74rem; color: #6E7B93; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
@@ -167,6 +172,8 @@ main:focus-visible { box-shadow: none; }
 
 .text-link { display: inline-flex; align-items: center; gap: 5px; color: var(--teal-700); font-weight: 550; font-size: 0.88rem; text-decoration: none; }
 .text-link:hover { text-decoration: underline; }
+/* "Edit values" is a button styled as a text link; reset the native button chrome. */
+.verdict-edit-link { background: none; border: 0; padding: 0; margin: 0; cursor: pointer; font-family: inherit; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -376,6 +383,10 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .verdict-strip.is-discrepancy .verdict-status-text { color: #9B332E; }
 .verdict-strip.is-discrepancy .verdict-status-text .icon { color: var(--red); }
 .verdict-lede { font-size: 0.9rem; color: var(--ink); line-height: 1.5; }
+/* Root-cause headline: the first, plainest explanation of a discrepancy, derived from the
+   recorded trace differences. Sits at the top of the verdict. */
+.root-cause { display: flex; align-items: flex-start; gap: 8px; font-size: 0.95rem; font-weight: 600; line-height: 1.5; color: #8A4B10; background: var(--amber-050); border: 1px solid #ECD8AE; border-left: 4px solid var(--amber); border-radius: var(--r-sm); padding: 10px 12px; }
+.root-cause .icon { color: var(--amber); margin-top: 2px; flex: none; }
 
 /* ---------- Amount at risk ---------- */
 .risk-tile {
@@ -396,6 +407,13 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .risk-tile.is-safe .risk-headline { color: #216844; }
 .risk-tile.is-safe .risk-headline .icon { color: var(--green); }
 .risk-tile.is-safe .risk-detail { color: #2F6B4B; }
+
+/* Decisions differ but no shipment is wrongly released (e.g. legacy SHIP vs modern HOLD, or
+   custom actions): an amber, attention-worthy state without the money-at-risk pulse. */
+.risk-tile.is-diff { background: var(--amber-050); border-color: #ECD8AE; border-left-color: var(--amber); }
+.risk-tile.is-diff .risk-headline { color: #8A4B10; }
+.risk-tile.is-diff .risk-headline .icon { color: var(--amber); }
+.risk-tile.is-diff .risk-detail { color: #7E5610; }
 
 /* The single "warning light": the money-at-risk alert is the focal point — a slightly
    stronger container and a thicker amber accent that glows with one slow, gentle pulse.
@@ -479,6 +497,9 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 /* ---------- Signature: printed rule sheet ---------- */
 .sheet-figure { margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sheet-scroll {
+  /* position: relative so the absolutely-positioned .sr-only spans inside the sheet are
+     contained by this horizontal scroller instead of escaping it and widening the page. */
+  position: relative;
   overflow-x: auto; border-radius: var(--r); min-width: 0; max-width: 100%;
   box-shadow: var(--shadow); border: 1px solid #D7D9CF;
 }
@@ -545,6 +566,9 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .context-meta { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--ink-faint); padding-top: 8px; border-top: 1px solid var(--border); flex-wrap: wrap; }
 
 .evidence-results { display: block; }
+/* The evidence table scrolls inside this container on narrow screens, so the page itself
+   never gains a horizontal scrollbar. */
+.evidence-scroll { position: relative; overflow-x: auto; max-width: 100%; }
 .evidence-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow-sm); }
 .evidence-table .col-item { width: 30%; }
 .evidence-table thead th { text-align: left; padding: 8px 11px; background: var(--navy); color: #fff; vertical-align: top; font-weight: 600; }
@@ -630,7 +654,7 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
 .legend .is-discrepancy .icon { color: var(--red); }
 .legend-sub { font-weight: 400; color: var(--ink-faint); font-size: 0.78rem; }
 
-.table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.table-scroll { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-sm); }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 640px; }
 .data-table thead th { text-align: left; padding: 7px 10px; background: var(--surface-2); color: var(--ink-faint); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .data-table tbody th, .data-table tbody td { padding: 7px 10px; border-top: 1px solid var(--border); vertical-align: top; text-align: left; }
@@ -664,6 +688,9 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
 
 .batch-risk { font-family: var(--mono); font-weight: 650; color: #8A4B10; }
 .batch-risk.is-zero { color: var(--ink-faint); font-weight: 500; }
+.batch-compared { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.batch-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 650; background: var(--teal-050); color: var(--teal-700); }
+.batch-external-note { margin-top: 10px; }
 
 .batch-skip-list { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; }
 .batch-skip-list li { color: var(--ink-soft); }
@@ -688,10 +715,14 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
    stays high on the page; only stack it on top on genuinely narrow screens. */
 @media (max-width: 768px) {
   .shell { grid-template-columns: 1fr; }
-  .sidebar { position: static; height: auto; flex-direction: column; gap: 16px; padding: 16px clamp(16px, 4vw, 24px); }
+  .sidebar { position: static; height: auto; flex-direction: column; gap: 12px; padding: 12px clamp(16px, 4vw, 24px); min-width: 0; }
   .sidebar-foot { margin-top: 0; }
-  .nav { flex-direction: row; flex-wrap: wrap; gap: 6px; }
-  .nav-link { padding: 8px 12px; }
+  /* One horizontally scrollable row of links — never a second wrapped row that pushes the
+     content (and the verdict) down. */
+  .nav { flex-direction: row; flex-wrap: nowrap; gap: 6px; overflow-x: auto; min-width: 0; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .nav-link { padding: 8px 12px; flex: 0 0 auto; white-space: nowrap; }
+  /* Trim the sidebar header so the verdict sits near the top on phones. */
+  .project-label, .project-meta, .sidebar-credit { display: none; }
   .app-header { position: static; }
 }
 
@@ -702,6 +733,16 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
   .kpi-row.is-four { grid-template-columns: repeat(2, 1fr); }
   .stats { grid-template-columns: 1fr; }
   .form-actions .btn { width: 100%; }
+  /* Verdict near the top on phones: reorder it above the input form within the grid. */
+  .analysis-results { order: -1; }
+  /* Compact navigation so five links fit without crowding at ~375px. */
+  .nav-link { padding: 7px 10px; font-size: 0.85rem; gap: 7px; }
+  /* The evidence table scrolls inside its container rather than crushing three columns. */
+  .evidence-table { min-width: 460px; }
+  /* Keep the Decision Table editor and printed sheet scrolling inside their own boxes so the
+     page never gains width at 375px. */
+  .dtable-edit-region, .dtable-editor { max-width: 100%; }
+  .sheet-figure, .sheet-scroll { max-width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

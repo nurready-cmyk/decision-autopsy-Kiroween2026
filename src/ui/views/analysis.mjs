@@ -4,7 +4,8 @@ import { MONEY_FIELDS, InputError, normalizeInput, dollarsToCents } from '../../
 import { store, watch } from '../store.mjs';
 import { h, fill, nextId } from '../dom.mjs';
 import { icon } from '../icons.mjs';
-import { runAnalysis } from '../actions.mjs';
+import { runAnalysis, markInputsDirty } from '../actions.mjs';
+import { rootCauseSentence } from '../root-cause.mjs';
 import { REVIEW_STATUSES, loadReview, saveReview, loadLastInput } from '../storage.mjs';
 import { buildAuditReport, reportFileName, downloadJSON } from '../report.mjs';
 import {
@@ -40,6 +41,20 @@ function errorMessage(e) {
 
 const sameInput = (a, b) => Boolean(a && b) && FIELDS.every((f) => a[f] === b[f]);
 
+// A verdict link that jumps to the scenario form and focuses it, so the input stays easy to
+// reach even when the verdict is shown above the form on small screens.
+function editValuesLink() {
+  const btn = h('button', { type: 'button', class: 'text-link verdict-edit-link' },
+    icon('edit', { size: 14 }), h('span', {}, 'Edit values'));
+  btn.addEventListener('click', () => {
+    const el = document.getElementById('f-creditLimit') || document.getElementById('f-transactionId');
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.focus({ preventScroll: true });
+  });
+  return btn;
+}
+
 export function mountAnalysis(section) {
   section.append(viewHeader('analysis', 'Analysis',
     'Edit any value to compare both engines instantly — the verdict and money at risk update as you type.'));
@@ -47,9 +62,10 @@ export function mountAnalysis(section) {
   const form = scenarioForm();
   const verdict = h('section', { class: 'card verdict', 'aria-labelledby': 'verdict-title' });
   const review = h('section', { class: 'card review', 'aria-labelledby': 'review-title' });
-  // Metrics strip first so the suite totals sit above the fold alongside the form and verdict.
-  section.append(metricsBlock());
+  // The verdict is the first thing visible: the form + verdict grid comes first, and the demo
+  // suite metrics strip sits below it. On narrow screens the verdict is reordered above the form.
   section.append(h('div', { class: 'analysis-grid' }, form.el, h('div', { class: 'analysis-results' }, verdict, review)));
+  section.append(metricsBlock());
 
   watch((s) => [s.tableStatus, s.analysis, s.inputsDirty], (s) => renderVerdict(verdict, s));
   mountReview(review);
@@ -230,6 +246,7 @@ function scenarioForm() {
       for (const f of FIELDS) {
         if (found.has(f)) { touched.add(f); showError(f, found.get(f)); }
       }
+      markInputsDirty(true); // invalid input: the shown verdict is now stale
       liveMessage('is-error', 'alert',
         `Enter valid values to update the result — fix the ${found.size === 1 ? 'highlighted field' : `${found.size} highlighted fields`}.`);
       return;
@@ -241,7 +258,10 @@ function scenarioForm() {
         tableStatus === 'loading' ? 'The legacy decision table is still loading…' : 'The legacy decision table is unavailable.');
       return;
     }
-    if (analysis && sameInput(input, analysis.input)) {
+    if (analysis && !analysis.error && sameInput(input, analysis.input)) {
+      // The current input matches the shown analysis, so the verdict is current, not stale —
+      // clear any dirty flag left by a transient invalid value that was then restored.
+      markInputsDirty(false);
       formMessage.className = 'form-message';
       fill(formMessage);
       return;
@@ -284,6 +304,7 @@ function scenarioForm() {
       showError(f, found.get(f));
     }
     if (!input) {
+      markInputsDirty(true); // invalid input: the shown verdict is now stale
       fill(formMessage, icon('alert', { size: 16 }),
         h('span', {}, `Fix ${found.size === 1 ? 'the highlighted field' : `the ${found.size} highlighted fields`} to run the analysis.`));
       formMessage.className = 'form-message is-error';
@@ -330,9 +351,23 @@ function renderVerdict(root, s) {
       }));
   }
 
+  // The engines could not evaluate this input (e.g. an overflowing COMPUTE in a custom table).
+  if (s.analysis.error) {
+    return fill(root,
+      h('div', { class: 'card-head' },
+        h('h3', { id: 'verdict-title' }, 'Verdict'),
+        h('p', { class: 'card-meta' }, icon('clock', { size: 14 }), `Transaction ${s.analysis.input.transactionId}`)),
+      notice('warning', 'alert',
+        h('p', {}, h('strong', {}, 'This scenario could not be evaluated. '),
+          h('span', {}, s.analysis.error.message)),
+        h('p', {}, 'No decision or money-at-risk is shown because the engines did not return a result. '
+          + 'Adjust the input or the decision table and try again. The report download is disabled until a valid analysis runs.')));
+  }
+
   const a = s.analysis;
   const { status, differences, explanation } = a.comparison;
   const match = status === 'MATCH';
+  const cause = rootCauseSentence(a);
   const id = a.input.transactionId;
   const lede = match
     ? `Both systems would ${decisionPhrase(a.legacy.decision)} for transaction ${id}.${differences.length ? ' They still work differently inside, so other transactions may not match.' : ''}`
@@ -347,7 +382,8 @@ function renderVerdict(root, s) {
     h('div', { class: 'card-head' },
       h('h3', { id: 'verdict-title' }, 'Verdict'),
       h('p', { class: 'card-meta' }, icon('clock', { size: 14 }), `Transaction ${id} · analysed ${formatTime(a.runAt)}`)),
-    s.inputsDirty ? notice('warning', 'alert', h('p', {}, 'The form has changed since this analysis. Run the analysis again to update the verdict.')) : null,
+    s.inputsDirty ? notice('warning', 'alert', h('p', {}, 'The current input is invalid or has changed since this analysis, so this verdict is stale. Fix the highlighted fields to update it — the report download is disabled until a valid analysis runs.')) : null,
+    cause ? h('p', { class: 'root-cause' }, icon('analysis', { size: 16 }), h('span', {}, cause)) : null,
     h('div', { class: `verdict-strip ${match ? 'is-match' : 'is-discrepancy'}` },
       engineCell('Legacy engine', a.legacy, `Rule ${a.legacy.trace.matchedRule} · decision table`),
       engineCell('Modern engine', a.modern, `Rule ${a.modern.trace.matchedRule} · rules engine`),
@@ -366,6 +402,7 @@ function renderVerdict(root, s) {
     match && differences.length ? supportingDifferences(a) : null,
     technicalDetails(a),
     h('div', { class: 'verdict-links' },
+      editValuesLink(),
       h('a', { class: 'text-link', href: '#/evidence' }, 'Open the evidence', icon('arrowRight', { size: 14 })),
       h('a', { class: 'text-link', href: '#/decision-table' }, `See rule ${a.legacy.trace.matchedRule} in the decision table`, icon('arrowRight', { size: 14 }))),
     h('p', { class: 'sr-only', role: 'status' }, `Analysis complete: ${match ? 'match' : 'discrepancy detected'}.`));
@@ -378,17 +415,19 @@ function riskTile(a) {
   if (amountAtRisk > 0) {
     const shipment = formatDollars(a.input.shipmentValue);
     const limit = formatDollars(a.input.creditLimit);
-    const over = formatDollars(overLimitBy);
-    // Money at risk: this is the one "warning light" on the screen. The container is the
-    // focal point (is-focus), carries a small warning icon, and its amber accent pulses
-    // once, slowly (CSS only; disabled under prefers-reduced-motion).
+    // The "over the limit" clause only makes sense when the legacy engine actually saw the
+    // account past its limit (overLimitBy > 0). With a custom table a HOLD can come from a
+    // different rule, so we omit the clause rather than print a misleading "$0 over".
+    const overClause = overLimitBy > 0
+      ? ` — it pushes the customer ${formatDollars(overLimitBy)} over their ${limit} limit.`
+      : '.';
+    // Money at risk: the one "warning light" on the screen. Focal point, amber accent.
     return h('div', { class: 'risk-tile is-risk is-focus' },
       h('p', { class: 'risk-headline' },
         h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('alert', { size: 18 })),
         h('span', {}, `${formatDollars(amountAtRisk)} at risk`)),
       h('p', { class: 'risk-detail' },
-        `The new system would release a ${shipment} shipment the old system would hold — `
-        + `it pushes the customer ${over} over their ${limit} limit.`));
+        `The new system would release a ${shipment} shipment the old system would hold${overClause}`));
   }
   const match = a.comparison.status === 'MATCH';
   // Both systems agree with nothing at risk: a calm, positive "all clear" state, no animation.
@@ -399,12 +438,17 @@ function riskTile(a) {
         h('span', {}, 'All clear — both systems agree')),
       h('p', { class: 'risk-detail' }, 'Both systems reach the same decision. $0 at risk.'));
   }
-  return h('div', { class: 'risk-tile is-safe' },
+  // The decisions DIFFER, but this divergence does not release a shipment the old system would
+  // hold (e.g. legacy SHIP vs modern HOLD, or custom actions). Rather than claim "$0 at risk",
+  // state exactly how the two decisions differ.
+  return h('div', { class: 'risk-tile is-diff' },
     h('p', { class: 'risk-headline' },
-      icon('checkCircle', { size: 18 }),
-      h('span', {}, '$0 at risk')),
+      h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('alert', { size: 18 })),
+      h('span', {}, 'Decisions differ')),
     h('p', { class: 'risk-detail' },
-      'Neither decision would release money the other would hold.'));
+      `The systems disagree: the legacy system would ${decisionPhrase(a.legacy.decision)} `
+      + `while the modern system would ${decisionPhrase(a.modern.decision)}. This particular divergence `
+      + 'does not release a shipment the old system would hold, so no money-at-risk amount applies here.'));
 }
 
 // One-line, plain summary of the result for sharing (never the JSON file). Money is shown
@@ -492,17 +536,27 @@ function technicalDetails(a) {
 
 // ---------------------------------------------------------------------------
 function mountReview(root) {
-  let current = null; // { input, review }
-  watch((s) => [s.tableStatus, s.analysis], (s) => {
+  let current = null; // { input, review, fingerprint }
+  // The review follows both the analysed input AND the active table fingerprint, so an
+  // approval recorded against one rule set is never shown against a different one.
+  watch((s) => [s.tableStatus, s.analysis, s.tableFingerprint], (s) => {
     if (!s.analysis) {
       current = null;
       return fill(root,
         h('h3', { id: 'review-title' }, 'Review'),
         h('p', { class: 'card-lede' }, 'After an analysis runs, record your decision here and download the audit report.'));
     }
-    if (current && current.input === s.analysis.input) return;
-    current = { input: s.analysis.input, review: loadReview(s.analysis.input) };
+    if (current && current.input === s.analysis.input && current.fingerprint === s.tableFingerprint) return;
+    current = {
+      input: s.analysis.input,
+      fingerprint: s.tableFingerprint,
+      review: loadReview(s.analysis.input, s.tableFingerprint),
+    };
     renderReview(root, current);
+  });
+  // The report download follows the stale/invalid flag without re-rendering the whole card.
+  watch((s) => [s.inputsDirty], (s) => {
+    if (current && current.setDownloadEnabled) current.setDownloadEnabled(!s.inputsDirty);
   });
 }
 
@@ -523,7 +577,7 @@ function renderReview(root, current) {
   };
   const update = (patch) => {
     current.review = Object.freeze({ ...current.review, ...patch, updatedAt: new Date().toISOString() });
-    showSaved(saveReview(current.input, current.review));
+    showSaved(saveReview(current.input, current.review, current.fingerprint));
   };
 
   const radios = h('div', { class: 'segmented review-status' },
@@ -538,9 +592,18 @@ function renderReview(root, current) {
   comment.addEventListener('input', () => update({ comment: comment.value }));
 
   const downloadBtn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('download'), h('span', {}, 'Download JSON audit report'));
+  const downloadHint = h('p', { class: 'field-hint download-disabled-hint', hidden: true },
+    icon('alert', { size: 14 }), h('span', {}, 'The input is invalid or changed, so this verdict is stale. Fix it and let a valid analysis run to enable the report.'));
+  // Report download is only available for a valid, freshly analysed scenario.
+  current.setDownloadEnabled = (enabled) => {
+    downloadBtn.disabled = !enabled;
+    downloadHint.hidden = enabled;
+  };
   downloadBtn.addEventListener('click', () => {
-    const { analysis, table } = store.get();
-    const report = buildAuditReport({ analysis, review: current.review, tableName: table.name });
+    const { analysis, table, tableSource, tableText, tableFingerprint } = store.get();
+    const report = buildAuditReport({
+      analysis, review: current.review, tableName: table.name, tableSource, tableText, tableFingerprint,
+    });
     const name = reportFileName(report);
     downloadJSON(name, report);
     downloadStatus.className = 'download-status is-success';
@@ -556,7 +619,9 @@ function renderReview(root, current) {
     h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'review-comment' }, 'Comment'), comment),
     saveStatus,
     h('div', { class: 'form-actions' }, downloadBtn),
-    h('p', { class: 'field-hint' }, 'The report contains the input, both engine results and traces, the comparison, the explanation, your review and a timestamp.'),
+    downloadHint,
+    h('p', { class: 'field-hint' }, 'The report contains the input, both engine results and traces, the comparison, the explanation, your review, the decision-table source and its SHA-256, and a timestamp.'),
     downloadStatus);
   showSaved(true);
+  current.setDownloadEnabled(!store.get().inputsDirty);
 }

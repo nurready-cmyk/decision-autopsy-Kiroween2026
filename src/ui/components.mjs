@@ -24,7 +24,8 @@ export function statusPill(kind, text) {
 const DECISION_ICONS = { HOLD: 'hold', SHIP: 'ship' };
 
 export function decisionLabel(decision, { size = 16 } = {}) {
-  return h('span', { class: 'decision' }, icon(DECISION_ICONS[decision] ?? 'dotFilled', { size }), h('span', {}, decision));
+  const name = Object.hasOwn(DECISION_ICONS, decision) ? DECISION_ICONS[decision] : 'dotFilled';
+  return h('span', { class: 'decision' }, icon(name, { size }), h('span', {}, decision));
 }
 
 export function boolChip(value) {

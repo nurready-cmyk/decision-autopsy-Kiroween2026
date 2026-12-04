@@ -16,9 +16,12 @@ export function mountDecisionTable(section) {
   watch((s) => [s.tableStatus, s.table, s.analysis], (s) => {
     if (s.tableStatus === 'loading') return fill(body, loadingState('Loading the decision table…'));
     if (s.tableStatus === 'error') return fill(body, tableErrorState(s.tableError));
+    // An errored analysis carries no trace, so render the sheet unannotated (as if no analysis
+    // has run) rather than reading a missing legacy trace.
+    const analysis = s.analysis && !s.analysis.error ? s.analysis : null;
     return fill(body,
-      h('div', { class: 'table-intro' }, howToRead(s.table), latestRun(s.analysis)),
-      sheet(s.table, s.tableText, s.analysis),
+      h('div', { class: 'table-intro' }, howToRead(s.table), latestRun(analysis)),
+      sheet(s.table, s.tableText, analysis),
       h('details', { class: 'disclosure' },
         h('summary', {}, icon('chevron', { size: 16, className: 'disclosure-chevron' }), h('span', {}, 'View the source file (data/credit-hold.dtable)')),
         h('div', { class: 'disclosure-body' }, h('pre', { class: 'source' }, s.tableText))));
@@ -122,7 +125,12 @@ function howToRead(table) {
       h('li', {}, `Each column (${rules}) is one rule. The top rows are yes/no questions about the transaction.`),
       h('li', {}, h('strong', {}, 'Y'), ' means the answer must be yes, ', h('strong', {}, 'N'), ' means no, ', h('strong', {}, '-'), ' means it does not matter.'),
       h('li', {}, 'Rules are checked from left to right. The first column whose answers all fit is applied.'),
-      h('li', {}, h('strong', {}, 'X'), ` in the bottom rows marks what that rule does: ${actions}. `, h('strong', {}, 'ELSE'), ' is the safety net when no rule fits.')));
+      h('li', {}, h('strong', {}, 'X'), ` in the bottom rows marks what that rule does: ${actions}. `, h('strong', {}, 'ELSE'), ' is the safety net when no rule fits.')),
+    h('p', { class: 'field-hint lineage-note' },
+      'Lineage: this is a limited-entry decision table (conditions answered Y / N / –, actions marked X / .), '
+      + 'in the style of the 1960s DETAB family — DETAB-X was introduced in 1962 by CODASYL’s Systems Group, '
+      + 'and the later DETAB/65 preprocessor compiled such tables into COBOL. Decision Autopsy is inspired by that '
+      + 'style; it is not an authentic reproduction and runs no historical COBOL.'));
 }
 
 function latestRun(a) {

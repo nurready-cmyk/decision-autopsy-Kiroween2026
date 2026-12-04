@@ -10,7 +10,7 @@
 
 **[🔆 Open the live demo](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)** · [The problem](#-the-problem) · [Money at risk](#-how-much-money-is-at-risk) · [How it works](#-how-it-works) · [The revived table](#-the-revived-technology-a-living-decision-table) · [Proof](#-proof-you-can-check-yourself) · [Built with Kiro](#-how-we-built-it-with-kiro) · [Work with us](#-lets-work-together)
 
-Category: **Resurrection** &nbsp;·&nbsp; Status: hackathon demo (not a finished product) &nbsp;·&nbsp; 72 tests passing &nbsp;·&nbsp; MIT License
+Category: **Resurrection** &nbsp;·&nbsp; Status: hackathon demo (not a finished product) &nbsp;·&nbsp; 113 tests passing &nbsp;·&nbsp; MIT License
 
 ---
 
@@ -48,7 +48,7 @@ This is the heart of the product: not "we rewrote some code", but **"going live 
 Three simple steps — and the result is understandable without any technical training:
 
 1. **Enter an order** (or load the ready example / a whole batch).
-2. **Press one button.** Both systems decide, independently.
+2. **Watch it update as you type.** Both engines re-run automatically on every edit — no button to press (a “Run now” button is there if you want it).
 3. **See the two decisions side by side** — with the exact reason they differ and the money at risk.
 
 ```mermaid
@@ -64,27 +64,53 @@ The two engines never see each other's work. A separate comparison step explains
 
 ## 🔎 The revived technology: a living decision table
 
-Decision Autopsy brings back a classic, almost-forgotten tool: the **rule-based decision table** — the simple yes/no (Y / N / –) rule sheet used in early enterprise systems. We don't just draw a picture of it. The app **reads it from a file and actually runs it** — and you can see exactly which rule fired.
+Decision tables never disappeared — they live on today in standards like DMN. What Decision Autopsy revives is the older, plain-text, **column-per-rule** table in the style of the 1960s DETAB family (DETAB-X, introduced in 1962 by CODASYL's Systems Group; later the DETAB/65 preprocessor compiled such tables to COBOL): the simple yes/no (Y / N / –) rule sheet used in early enterprise systems. It is inspired by that style, **not an authentic reproduction**, and runs no historical COBOL. We don't just draw a picture of it — the app **reads it from a file and executes it directly**, and you can see exactly which rule fired.
 
 ![The decision table, read from a file and executed, with the matched rule highlighted](docs/screenshots/decision-table.png)
 
 You can even **rewrite the rules yourself** inside the app and watch the decisions change — proof that this is a real, general engine, not logic hardcoded for one example. That also makes it useful for companies whose rules only live on paper or in someone's head: write the rule down as a table, and check whether the new software still follows it.
 
+## ▶️ Run locally
+
+It's a static site — no build step, no dependencies. From the project folder, serve it over HTTP and open it in a browser:
+
+```
+python3 -m http.server 8000
+```
+
+Then open **http://localhost:8000**. Any static file server works; it must be served over HTTP (not opened as a `file://` path) so the browser can load the ES modules and `fetch` the decision table under the strict Content-Security-Policy.
+
+Run the full test suite with:
+
+```
+node --test        # 113 tests, Node's built-in runner, no dependencies
+```
+
+## ⏱ 60-second judge walkthrough
+
+1. **Analysis** opens on the GOLDEN scenario: legacy **HOLD**, modern **SHIP**, **$15,000 at risk**, with a one-line plain-language root cause at the top. Edit any amount — the verdict updates as you type.
+2. **Batch Check → Load sample batch → Run batch:** 24 orders, 5 decisions change, **$92,500 at risk**. Add a 5th column (`HOLD` or `SHIP`) to check *your own* system against the legacy table instead of the demo engine.
+3. **Decision Table:** the rules are read from a file and executed, with the matched rule highlighted. Edit a rule and watch Analysis and Batch Check follow it.
+4. **Evidence:** exactly what each engine read, calculated and decided, side by side.
+5. **Test Lab:** every scenario through the real engines, plus a 1,000-order boundary sweep with the smallest one-cent counterexample.
+
 ## 🧪 Proof you can check yourself
 
-We don't ask you to take our word for it. A built-in **Test Lab** runs every scenario through the real engines, right in your browser, and 72 automated tests back the logic.
+We don't ask you to take our word for it. A built-in **Test Lab** runs every scenario through the real engines, right in your browser, plus a deterministic 1,000-order boundary sweep that reports the smallest one-cent counterexample — and 113 automated tests back the logic.
 
 ![The Test Lab dashboard: pass/fail, match/discrepancy, and the parity rate](docs/screenshots/test-lab.png)
 
-Every result can be exported as a JSON audit report, and shared straight to **WhatsApp, Telegram or email** as a short summary with the live link.
+**What you can export:** the single-order **audit report** (JSON — the input, both engine traces, the comparison, your review, and the decision-table source with its SHA-256) and the **batch report** (JSON — every order's decisions, status and amount at risk, the totals, and any skipped rows). **What you can share:** a one-line text summary plus the live link, opened in **WhatsApp, Telegram or email** — never the JSON file itself.
 
 ## 🛠 How we built it with Kiro
 
-- We first built and tested the **core engine** (the parser, the two engines, the comparison, the evidence).
-- Then Kiro wrote the project's **specs** — requirements, design and tasks — from the real architecture, and those specs drove the interface and release stages.
-- **Steering files** kept the work consistent across stages.
+Only what is in the repository — each item links to files you can open and check:
 
-We describe only the Kiro features we actually used. We revive the *idea* of the decision table; we do not claim to run authentic historical COBOL. The migration defect in the modern engine is deliberate — it is the thing the product is built to catch.
+- **Core engine first, then the spec.** The parser, the two engines, the comparison and the evidence were built and tested first; Kiro then wrote the feature spec *from that real architecture* — [requirements](.kiro/specs/decision-autopsy/requirements.md), [design](.kiro/specs/decision-autopsy/design.md), [tasks](.kiro/specs/decision-autopsy/tasks.md) in [`.kiro/specs/decision-autopsy/`](.kiro/specs/decision-autopsy/).
+- **Hardening was spec-first.** For the pre-submission correctness round, the bugfix spec with EARS acceptance criteria was written *before* the fixes, in [`.kiro/specs/stage1-hardening/`](.kiro/specs/stage1-hardening/).
+- **Steering keeps it consistent.** [`.kiro/steering/product.md`](.kiro/steering/product.md) pins the business rules; [`.kiro/steering/tech.md`](.kiro/steering/tech.md) pins the constraints (vanilla ES modules, no dependencies, no `package.json`, business code runs in both Node and the browser).
+
+We describe only what is in the repo. We revive the *idea* of the plain-text decision table; we do not run authentic historical COBOL. The migration defect in the modern engine is deliberate — it is the thing the product is built to catch.
 
 ## 🤝 Let's work together
 
@@ -106,7 +132,7 @@ Business decision checking · legacy system modernization · business-rule valid
 HTML, CSS, plain JavaScript (ES modules), Node.js built-in test runner, browser localStorage. No frameworks, no server, no database, no outside AI. Runs as a static site on GitHub Pages.
 
 ```
-node --test     # run the full test suite (72 tests)
+node --test     # run the full test suite (113 tests)
 ```
 
 ### Status

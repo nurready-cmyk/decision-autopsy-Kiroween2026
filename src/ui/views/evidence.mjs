@@ -41,6 +41,14 @@ export function mountEvidence(section) {
         action: h('a', { class: 'btn btn-primary', href: '#/analysis' }, h('span', {}, 'Go to Analysis'), icon('arrowRight')),
       })));
     }
+    if (s.analysis.error) {
+      return fill(body, h('div', { class: 'card' }, emptyState({
+        iconName: 'alert',
+        title: 'This scenario could not be evaluated',
+        body: `No evidence to show — the engines did not return a result: ${s.analysis.error.message}. Fix the input or the decision table and run the analysis again.`,
+        action: h('a', { class: 'btn btn-primary', href: '#/analysis' }, h('span', {}, 'Go to Analysis'), icon('arrowRight')),
+      })));
+    }
     if (!body.contains(ready)) fill(body, ready);
     renderContext(context, s.analysis);
     renderResults(results, s.analysis, s.evidenceMode, s.evidenceFilter);
@@ -167,7 +175,7 @@ function renderResults(root, a, mode, filter) {
           h('td', {}, r.modern));
       }))));
 
-  fill(root, table,
+  fill(root, h('div', { class: 'evidence-scroll' }, table),
     mode === 'detailed'
       ? h('div', { class: 'raw-traces' },
         ['legacy', 'modern'].map((k) => h('details', { class: 'disclosure' },
