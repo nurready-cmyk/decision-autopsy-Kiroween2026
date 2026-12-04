@@ -10,7 +10,7 @@
 
 **[🔆 Open the live demo](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)** · [The problem](#-the-problem) · [Money at risk](#-how-much-money-is-at-risk) · [How it works](#-how-it-works) · [The revived table](#-the-revived-technology-a-living-decision-table) · [Proof](#-proof-you-can-check-yourself) · [Built with Kiro](#-how-we-built-it-with-kiro) · [Work with us](#-lets-work-together)
 
-Category: **Resurrection** &nbsp;·&nbsp; Status: hackathon demo (not a finished product) &nbsp;·&nbsp; 113 tests passing &nbsp;·&nbsp; MIT License
+Category: **Resurrection** &nbsp;·&nbsp; Status: hackathon demo (not a finished product) &nbsp;·&nbsp; 132 tests passing &nbsp;·&nbsp; MIT License
 
 ---
 
@@ -37,7 +37,7 @@ Nothing crashed. No error appeared. The new system simply, confidently, approved
 
 ## 💸 How much money is at risk
 
-One wrong decision is a problem. Hundreds of them is a disaster. **Batch Check** runs a whole stack of orders through both systems at once and shows the business result in plain numbers: how many decisions would change, and **how much money that puts at risk**.
+One wrong decision is a problem. Hundreds of them is a disaster. **Batch Check** runs a whole stack of orders through both systems at once and shows the business result in plain numbers: how many decisions would change, and **how much money that puts at risk**. Paste the orders, **choose a CSV file** (read in your browser — nothing is uploaded) or **download a template**; an optional fifth column checks your own system's decision against the legacy table.
 
 ![Batch Check: 24 orders, 5 decisions would change, $92,500 at risk](docs/screenshots/batch-check.png)
 
@@ -83,10 +83,12 @@ Then open **http://localhost:8000**. Any static file server works; it must be se
 Run the full test suite with:
 
 ```
-node --test        # 113 tests, Node's built-in runner, no dependencies
+node --test        # 132 tests, Node's built-in runner, no dependencies
 ```
 
 ## ⏱ 60-second judge walkthrough
+
+Short on time? A **60-second tour** button in the app walks these five views for you. Or do it by hand:
 
 1. **Analysis** opens on the GOLDEN scenario: legacy **HOLD**, modern **SHIP**, **$15,000 at risk**, with a one-line plain-language root cause at the top. Edit any amount — the verdict updates as you type.
 2. **Batch Check → Load sample batch → Run batch:** 24 orders, 5 decisions change, **$92,500 at risk**. Add a 5th column (`HOLD` or `SHIP`) to check *your own* system against the legacy table instead of the demo engine.
@@ -96,7 +98,7 @@ node --test        # 113 tests, Node's built-in runner, no dependencies
 
 ## 🧪 Proof you can check yourself
 
-We don't ask you to take our word for it. A built-in **Test Lab** runs every scenario through the real engines, right in your browser, plus a deterministic 1,000-order boundary sweep that reports the smallest one-cent counterexample — and 113 automated tests back the logic.
+We don't ask you to take our word for it. A built-in **Test Lab** runs every scenario through the real engines, right in your browser, plus a deterministic 1,000-order boundary sweep that reports the smallest one-cent counterexample — and 132 automated tests back the logic. The Decision Table page also runs a logical **health check** of the rules (unreachable rules, ELSE gaps, order-hidden conflicts, dead conditions), and you can **verify any report** you downloaded by loading it back: it re-runs the engines on the report's own stored table and inputs and tells you whether it reproduces.
 
 ![The Test Lab dashboard: pass/fail, match/discrepancy, and the parity rate](docs/screenshots/test-lab.png)
 
@@ -132,7 +134,7 @@ Business decision checking · legacy system modernization · business-rule valid
 HTML, CSS, plain JavaScript (ES modules), Node.js built-in test runner, browser localStorage. No frameworks, no server, no database, no outside AI. Runs as a static site on GitHub Pages.
 
 ```
-node --test     # run the full test suite (113 tests)
+node --test     # run the full test suite (132 tests)
 ```
 
 ### Status
