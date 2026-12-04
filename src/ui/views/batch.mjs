@@ -110,6 +110,14 @@ export function mountBatch(section) {
 
   runBtn.addEventListener('click', () => { runBatchNow(); });
 
+  // The 60-second tour asks the Batch view to run the sample — but never overwrites text the
+  // user has already typed; it loads the sample only when the box is empty, then runs.
+  window.addEventListener('tour:run-batch', () => {
+    if (store.get().tableStatus !== 'ready') return;
+    if (textarea.value.trim() === '') textarea.value = sampleCsv();
+    runBatchNow();
+  });
+
   let lastTable = store.get().table;
   watch((s) => [s.tableStatus, s.table], (s) => {
     runBtn.disabled = s.tableStatus !== 'ready';

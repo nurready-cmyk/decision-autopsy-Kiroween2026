@@ -496,6 +496,22 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .verify-result { margin-top: 8px; }
 .verify-result .kv code { word-break: break-word; white-space: pre-wrap; }
 
+/* 60-second tour: a fixed bottom panel that leaves the toured view visible and interactive.
+   The overlay ignores pointer events so clicks pass through to the view; only the panel catches
+   them. body.tour-active adds bottom padding so no content hides behind the panel at 375px. */
+.tour-btn { width: 100%; justify-content: center; }
+.tour { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; justify-content: center; padding: 10px; pointer-events: none; }
+.tour-panel { pointer-events: auto; width: 100%; max-width: 720px; max-height: 60vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.tour-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tour-step { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); font-weight: 650; }
+.tour-title { font-size: 1.02rem; color: var(--navy); }
+.tour-body { font-size: 0.88rem; color: var(--ink); line-height: 1.5; }
+.tour-note { font-size: 0.8rem; color: #8A4B10; background: var(--amber-050); border: 1px solid #ECD8AE; border-radius: var(--r-sm); padding: 6px 10px; }
+.tour-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.tour-actions .btn { flex: 0 0 auto; }
+.tour-close { padding: 4px 10px; }
+body.tour-active main { padding-bottom: 220px; }
+
 .run-card h3 { margin-bottom: 2px; }
 .run-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .run-list li { display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); }
