@@ -1,3 +1,5 @@
+**▶ [观看演示视频](https://youtu.be/YfSWUcXF7R4)**
+
 [![Decision Autopsy — Legacy Decision Parity & Evidence Engine](docs/banner-title.svg)](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)
 
 [![你的新系统可能在不知不觉中做出错误的决定 — Decision Autopsy 会告诉你在哪里、有多少钱面临风险](docs/banner-value.svg)](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)

@@ -1,3 +1,5 @@
+**▶ [Watch the demo video](https://youtu.be/YfSWUcXF7R4)**
+
 [![Decision Autopsy — Legacy Decision Parity & Evidence Engine](docs/banner-title.svg)](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)
 
 [![Your new system can quietly make the wrong call — Decision Autopsy shows where, and how much money is at risk](docs/banner-value.svg)](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)
