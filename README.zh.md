@@ -6,11 +6,13 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Español](README.es.md) · **中文**
 
+[![tests](https://github.com/nurready-cmyk/decision-autopsy-Kiroween2026/actions/workflows/test.yml/badge.svg)](https://github.com/nurready-cmyk/decision-autopsy-Kiroween2026/actions/workflows/test.yml)
+
 *本项目由 Nurlan Dyussembayev 专为 Kiroween 2026 创建，此前从未在任何地方使用过。*
 
 **[🔆 打开在线演示](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)** · [问题](#-问题) · [面临风险的金额](#-有多少钱面临风险) · [工作原理](#-工作原理) · [复活的决策表](#-复活的技术一张活的决策表) · [验证](#-你可以自己验证) · [用 Kiro 构建](#-我们如何用-kiro-构建) · [合作](#-让我们合作)
 
-类别：**Resurrection** &nbsp;·&nbsp; 状态：黑客松演示（尚非成品） &nbsp;·&nbsp; 140 项测试通过 &nbsp;·&nbsp; MIT 许可证
+类别：**Resurrection** &nbsp;·&nbsp; 状态：黑客松演示（尚非成品） &nbsp;·&nbsp; 148 项测试通过 &nbsp;·&nbsp; MIT 许可证
 
 ---
 
@@ -37,7 +39,7 @@
 
 ## 💸 有多少钱面临风险
 
-一个错误的决定是个问题，成百上千个则是灾难。**Batch Check（批量检查）** 一次性让一整批订单经过两个系统，并用清晰的数字展示业务结果：有多少决定会改变，以及**这会让多少钱面临风险**。可以粘贴订单、**选择 CSV 文件**（在浏览器中读取 —— 不上传任何内容）或**下载模板**；可选的第五列用旧表核对你自己系统的决定。
+一个错误的决定是个问题，成百上千个则是灾难。**Batch Check（批量检查）** 一次性让一整批订单经过两个系统，并用清晰的数字展示业务结果：有多少决定会改变，以及**这会让多少钱面临风险**。可以粘贴订单、**选择 CSV 文件**（在浏览器中读取 —— 不上传任何内容）或**下载模板**；可选的第五列用旧表核对你自己系统的决定。当存在这些外部决定时，**“死因”** 面板会推断哪种简单行为能与它们全部一致（例如忽略发货金额），并给出一个探针订单来区分相近的候选 —— 表述为“与 N 条中的 N 条一致”，而非证明。
 
 ![Batch Check：24 笔订单，5 个决定会改变，$92,500 面临风险](docs/screenshots/batch-check.png)
 
@@ -83,7 +85,7 @@ python3 -m http.server 8000
 运行完整测试套件：
 
 ```
-node --test        # 140 项测试，Node 内置运行器，无依赖
+node --test        # 148 项测试，Node 内置运行器，无依赖
 ```
 
 ## ⏱ 给评委的 60 秒导览
@@ -98,7 +100,7 @@ node --test        # 140 项测试，Node 内置运行器，无依赖
 
 ## 🧪 你可以自己验证
 
-我们不要求你只听我们说。内置的 **Test Lab（测试实验室）** 会用真实引擎在你的浏览器里运行每个场景，还会对信用额度临界处的 1000 笔订单做一次确定性扫描，报告最小的“超出一分钱”反例 —— 并有 140 项自动化测试为逻辑背书。Decision Table 页面还会对规则做一次逻辑**健康检查**（永不触发的规则、落入 ELSE 的组合、被顺序掩盖的冲突、从不影响结果的条件）；你下载的任何报告都可以**重新验证**：载入后在报告自带的表与输入上重跑引擎，并告诉你是否可复现。
+我们不要求你只听我们说。内置的 **Test Lab（测试实验室）** 会用真实引擎在你的浏览器里运行每个场景，还会对信用额度临界处的 1000 笔订单做一次确定性扫描，报告最小的“超出一分钱”反例 —— 并有 148 项自动化测试为逻辑背书。Decision Table 页面还会对规则做一次逻辑**健康检查**（永不触发的规则、落入 ELSE 的组合、被顺序掩盖的冲突、从不影响结果的条件）；你下载的任何报告都可以**重新验证**：载入后在报告自带的表与输入上重跑引擎，并告诉你是否可复现。
 
 ![Test Lab 仪表板：pass/fail、match/discrepancy 以及一致率](docs/screenshots/test-lab.png)
 
@@ -135,7 +137,7 @@ node --test        # 140 项测试，Node 内置运行器，无依赖
 HTML、CSS、纯 JavaScript（ES 模块）、Node.js 内置测试运行器、浏览器 localStorage。无框架、无服务器、无数据库、无外部 AI。作为静态站点运行在 GitHub Pages 上。
 
 ```
-node --test     # 运行完整测试套件（140 项测试）
+node --test     # 运行完整测试套件（148 项测试）
 ```
 
 ### 状态
