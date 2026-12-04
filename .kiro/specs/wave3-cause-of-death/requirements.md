@@ -51,11 +51,12 @@ F1 (A4 revised). When more than one candidate explains all rows, the system SHAL
    show what each surviving candidate would answer. A single probe is not enough when it leaves two
    survivors with the same answer.
 F2 (A4b, new). The probe pool SHALL span zero, the limit, one cent over and combinations of balance
-   and shipment. IF two or more surviving candidates give the same answer on EVERY probe in that pool
-   (behaviourally identical — e.g. a custom table equal to "ignores the shipment value"), THEN the
-   system SHALL say so explicitly and name them, rather than showing no probe and no explanation.
+   and shipment. IF two or more surviving candidates give the same answer on EVERY probe in that pool,
+   THEN the system SHALL report that none of the probe orders tried separates them and name them —
+   a statement about the probes tried, NOT a claim that they behave identically on every possible
+   input — rather than showing no probe and no explanation.
 F3 (A11, new). IF every external decision matches the legacy table (the "same as the legacy table"
    candidate explains all), THEN the system SHALL lead with "No disagreement with the legacy table"
    and then list any other behaviours that also fit, instead of framing it as a cause of death.
 F4. The READMEs SHALL describe the probe behaviour as it now works (a smallest separating SET, and
-   the inseparable-group note), with the real test count.
+   the "none of the probe orders tried separates these" note), with the real test count.

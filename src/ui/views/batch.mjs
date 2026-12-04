@@ -311,7 +311,7 @@ function causeOfDeathCard(batch) {
     // Every external decision matched the legacy table — lead with that, not a "cause of death".
     body.push(h('p', { class: 'cod-verdict' }, icon('checkCircle', { size: 16 }),
       h('span', {}, h('strong', {}, 'No disagreement with the legacy table.'),
-        ` The external system reached the same decision as the legacy table on all ${dx.total} order${dx.total === 1 ? '' : 's'}.`)));
+        ` The external system reached the same decision as the legacy table on ${dx.total === 1 ? 'the only order' : `all ${dx.total} orders`}.`)));
     if (others.length) {
       body.push(h('p', { class: 'field-hint' }, 'Other simple behaviours that also fit the data (cannot be ruled out):'));
       body.push(h('ul', { class: 'health-list' }, others.map((f) => h('li', {}, f.label))));
@@ -336,11 +336,12 @@ function causeOfDeathCard(batch) {
       h('span', {}, `credit limit ${formatDollars(p.input.creditLimit)}, balance ${formatDollars(p.input.outstandingBalance)}, shipment ${formatDollars(p.input.shipmentValue)}:`),
       h('ul', { class: 'health-list' }, p.answers.map((a) => h('li', {}, `${a.label}: `, decisionLabel(a.decision))))))));
   }
-  // Behaviours that no order can separate are named explicitly.
-  for (const g of dx.inseparableGroups) {
+  // Behaviours that none of the probe orders tried could separate are named explicitly — this is
+  // a statement about the probes tried, not a claim that they behave identically on every input.
+  for (const g of dx.unseparatedGroups) {
     body.push(h('p', { class: 'field-hint' },
-      h('strong', {}, 'Cannot be told apart by any order: '),
-      h('span', {}, `${g.labels.join('; ')}. They behave identically on every input, so this batch cannot distinguish them.`)));
+      h('strong', {}, 'None of the probe orders tried separates these: '),
+      h('span', {}, `${g.labels.join('; ')}. Trying other orders might still tell them apart.`)));
   }
 
   return h('section', { class: 'card cause-of-death', 'aria-labelledby': 'cod-title' },

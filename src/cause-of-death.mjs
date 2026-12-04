@@ -26,8 +26,9 @@ export function candidateModels(legacyDecide = defaultLegacyDecide) {
 const d = (dollars) => dollars * 100;
 // A fixed probe pool: every combination of balance and shipment drawn from {0, one cent, $40k,
 // the limit, one cent over the limit, well over} at a $100k limit. This spans below / at /
-// one-cent-over / well-over on both axes and exposure exactly at and one cent over the limit —
-// enough to tell the candidate behaviours apart, or to conclude two are behaviourally identical.
+// one-cent-over / well-over on both axes and exposure exactly at and one cent over the limit.
+// It is a FIXED, finite set: when two candidates agree on all of it we report that none of the
+// probe orders tried separates them — never that they are identical on every possible input.
 const PROBE_LIMIT = d(100000);
 const PROBE_VALUES = [0, 1, d(40000), PROBE_LIMIT, PROBE_LIMIT + 1, d(150000)];
 const PROBE_POOL = Object.freeze(PROBE_VALUES.flatMap((outstandingBalance, bi) =>
@@ -38,18 +39,19 @@ const PROBE_POOL = Object.freeze(PROBE_VALUES.flatMap((outstandingBalance, bi) =
 const sameVector = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 // Group the survivors by their answer vector over the whole pool, pick a greedy minimum set of
-// probes that distinguishes every separable pair, and report groups that no probe can separate.
+// probes that distinguishes every separable pair, and report groups that none of the probe orders
+// tried separates (NOT a claim of identical behaviour on every possible input).
 function separateFits(fits) {
-  if (fits.length < 2) return { probes: [], inseparableGroups: [] };
+  if (fits.length < 2) return { probes: [], unseparatedGroups: [] };
   const vectors = fits.map((c) => PROBE_POOL.map((p) => c.decide(p)));
 
-  // Inseparable groups: survivors with identical answer vectors over the entire pool.
+  // Survivors that give the same answer on every probe tried — grouped so we can name them.
   const classes = [];
   fits.forEach((c, i) => {
     const cls = classes.find((k) => sameVector(vectors[k.rep], vectors[i]));
     if (cls) cls.members.push(i); else classes.push({ rep: i, members: [i] });
   });
-  const inseparableGroups = classes
+  const unseparatedGroups = classes
     .filter((k) => k.members.length > 1)
     .map((k) => Object.freeze({
       ids: Object.freeze(k.members.map((m) => fits[m].id)),
@@ -81,7 +83,7 @@ function separateFits(fits) {
     input,
     answers: Object.freeze(fits.map((c) => ({ id: c.id, label: c.label, decision: c.decide(input) }))),
   }));
-  return { probes: Object.freeze(probes), inseparableGroups: Object.freeze(inseparableGroups) };
+  return { probes: Object.freeze(probes), unseparatedGroups: Object.freeze(unseparatedGroups) };
 }
 
 // rows: [{ input: {transactionId?, creditLimit, outstandingBalance, shipmentValue}, externalDecision }]
@@ -98,7 +100,7 @@ export function diagnoseExternal(rows, { legacyDecide = defaultLegacyDecide } = 
 
   const fits = candidates.filter((c) => total > 0 && c.explained === total);
   const best = candidates[0] ?? null;
-  const { probes, inseparableGroups } = separateFits(fits);
+  const { probes, unseparatedGroups } = separateFits(fits);
 
   const strip = (c) => (c ? Object.freeze({ id: c.id, label: c.label, explained: c.explained }) : null);
   return Object.freeze({
@@ -107,7 +109,8 @@ export function diagnoseExternal(rows, { legacyDecide = defaultLegacyDecide } = 
     fits: Object.freeze(fits.map(strip)),
     legacyFits: fits.some((c) => c.id === 'legacy'),
     probes,
-    inseparableGroups,
+    // Groups that none of the probe orders tried could separate (not a claim about all inputs).
+    unseparatedGroups,
     best: strip(best),
   });
 }

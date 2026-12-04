@@ -33,18 +33,20 @@ READMEs describe A only (what exists), set the real test count, add the badge. A
 only if `.kiro/hooks/` holds a committed file that has been seen to run (none is planned).
 
 ## Fixes (round 1)
-- `diagnoseExternal` now returns `{ total, candidates, fits, legacyFits, probes, inseparableGroups,
+- `diagnoseExternal` now returns `{ total, candidates, fits, legacyFits, probes, unseparatedGroups,
   best }`. A fixed probe POOL is the 6×6 grid of {balance, shipment} ∈ {0, 1¢, $40k, limit,
   limit+1¢, $150k} at a $100k limit (covers below / at / one-cent-over / well-over on both axes and
   exposure exactly at and one over the limit). Over this pool:
   - Two fits are *separable* iff their answer vectors over the pool differ. Fits with identical
-    vectors form an *inseparable group* (reported when size ≥ 2 — e.g. an injected legacy decider
-    equal to "ignores the shipment value").
+    vectors form an *unseparated group* — none of the probe orders tried separates them (reported
+    when size ≥ 2). This is a statement about the fixed probe pool, not a claim of identical
+    behaviour on every possible input.
   - `probes` is a greedy minimum set cover: repeatedly pick the pool order distinguishing the most
     still-unseparated separable pairs, until every separable pair is covered. Each probe carries
     every fit's answer.
   - `legacyFits` = the `legacy` candidate explains all rows.
 - The Batch "Cause of death" card leads with "No disagreement with the legacy table" when
   `legacyFits`, then lists other fits; otherwise it names the single fit, or lists several fits with
-  the probe SET and any inseparable-group note, or the closest candidate when none fits. Always
+  the probe SET and any "none of the probe orders tried separates these" note, or the closest
+  candidate when none fits. Always
   "consistent with N of N", never proof.

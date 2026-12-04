@@ -12,7 +12,7 @@ const row = (creditLimit, outstandingBalance, shipmentValue, externalDecision) =
 // Does the diagnosis's probe set distinguish fits a and b (by id), or are they an inseparable pair?
 const answerOf = (probe, id) => probe.answers.find((x) => x.id === id).decision;
 function separatedOrGrouped(dx, a, b) {
-  const grouped = dx.inseparableGroups.some((g) => g.ids.includes(a) && g.ids.includes(b));
+  const grouped = dx.unseparatedGroups.some((g) => g.ids.includes(a) && g.ids.includes(b));
   const separated = dx.probes.some((p) => answerOf(p, a) !== answerOf(p, b));
   return grouped || separated;
 }
@@ -24,13 +24,13 @@ test('the faulty-system example is explained only by "ignores the shipment value
   assert.equal(dx.total, 6);
   assert.deepEqual(dx.fits.map((f) => f.id), ['ignores-shipment']);
   assert.equal(dx.probes.length, 0); // a single survivor needs no probe
-  assert.equal(dx.inseparableGroups.length, 0);
+  assert.equal(dx.unseparatedGroups.length, 0);
 });
 
 test('F1: the probe SET separates every pair of survivors (the 92000/15000/SHIP example)', () => {
   const dx = diagnoseExternal([row(100000, 92000, 15000, 'SHIP')]);
   assert.deepEqual([...dx.fits.map((f) => f.id)].sort(), ['always-ship', 'ignores-balance', 'ignores-shipment']);
-  assert.equal(dx.inseparableGroups.length, 0);
+  assert.equal(dx.unseparatedGroups.length, 0);
   const ids = dx.fits.map((f) => f.id);
   for (let i = 0; i < ids.length; i += 1) {
     for (let j = i + 1; j < ids.length; j += 1) {
@@ -62,7 +62,7 @@ test('F1 property: over many seeded row sets, the probe set separates every sepa
   }
 });
 
-test('F2: survivors that no probe can separate are reported as an inseparable group', () => {
+test('F2: survivors the probe set does not separate are reported as an unseparated group', () => {
   // A custom legacy decider identical to "ignores the shipment value": the two candidates are the
   // same function, so no order can ever tell them apart.
   const legacyDecide = (i) => (i.outstandingBalance > i.creditLimit ? 'HOLD' : 'SHIP');
@@ -70,8 +70,8 @@ test('F2: survivors that no probe can separate are reported as an inseparable gr
   const dx = diagnoseExternal(rows, { legacyDecide });
   const fitIds = dx.fits.map((f) => f.id).sort();
   assert.deepEqual(fitIds, ['ignores-shipment', 'legacy']);
-  assert.equal(dx.inseparableGroups.length, 1);
-  assert.deepEqual([...dx.inseparableGroups[0].ids].sort(), ['ignores-shipment', 'legacy']);
+  assert.equal(dx.unseparatedGroups.length, 1);
+  assert.deepEqual([...dx.unseparatedGroups[0].ids].sort(), ['ignores-shipment', 'legacy']);
   assert.equal(dx.probes.length, 0); // nothing to separate
 });
 
