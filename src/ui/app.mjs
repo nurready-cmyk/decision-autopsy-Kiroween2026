@@ -24,15 +24,31 @@ const routeFromHash = () => {
 
 function show(route, { focus }) {
   for (const section of document.querySelectorAll('[data-view]')) section.hidden = section.dataset.view !== route;
+  let active = null;
   for (const link of document.querySelectorAll('[data-route]')) {
-    if (link.dataset.route === route) link.setAttribute('aria-current', 'page');
+    if (link.dataset.route === route) { link.setAttribute('aria-current', 'page'); active = link; }
     else link.removeAttribute('aria-current');
   }
+  scrollNavTo(active);
   document.title = `${ROUTES[route].title} · Decision Autopsy`;
   if (focus) {
     window.scrollTo(0, 0);
     document.getElementById(`h-${route}`)?.focus({ preventScroll: true });
   }
+}
+
+// On small screens the nav is one horizontally scrollable row; keep the active link fully
+// visible by scrolling ONLY the nav container (never the page).
+function scrollNavTo(link) {
+  const nav = link?.closest('.nav');
+  if (!nav || nav.scrollWidth <= nav.clientWidth) return;
+  const navRect = nav.getBoundingClientRect();
+  const linkRect = link.getBoundingClientRect();
+  const pad = 12;
+  const left = (linkRect.left - navRect.left) + nav.scrollLeft;
+  const right = left + linkRect.width;
+  if (left - pad < nav.scrollLeft) nav.scrollLeft = Math.max(0, left - pad);
+  else if (right + pad > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right + pad - nav.clientWidth;
 }
 
 function boot() {

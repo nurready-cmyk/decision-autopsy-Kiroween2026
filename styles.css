@@ -497,6 +497,9 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 /* ---------- Signature: printed rule sheet ---------- */
 .sheet-figure { margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sheet-scroll {
+  /* position: relative so the absolutely-positioned .sr-only spans inside the sheet are
+     contained by this horizontal scroller instead of escaping it and widening the page. */
+  position: relative;
   overflow-x: auto; border-radius: var(--r); min-width: 0; max-width: 100%;
   box-shadow: var(--shadow); border: 1px solid #D7D9CF;
 }
@@ -565,7 +568,7 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .evidence-results { display: block; }
 /* The evidence table scrolls inside this container on narrow screens, so the page itself
    never gains a horizontal scrollbar. */
-.evidence-scroll { overflow-x: auto; max-width: 100%; }
+.evidence-scroll { position: relative; overflow-x: auto; max-width: 100%; }
 .evidence-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow-sm); }
 .evidence-table .col-item { width: 30%; }
 .evidence-table thead th { text-align: left; padding: 8px 11px; background: var(--navy); color: #fff; vertical-align: top; font-weight: 600; }
@@ -651,7 +654,7 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
 .legend .is-discrepancy .icon { color: var(--red); }
 .legend-sub { font-weight: 400; color: var(--ink-faint); font-size: 0.78rem; }
 
-.table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.table-scroll { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-sm); }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 640px; }
 .data-table thead th { text-align: left; padding: 7px 10px; background: var(--surface-2); color: var(--ink-faint); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .data-table tbody th, .data-table tbody td { padding: 7px 10px; border-top: 1px solid var(--border); vertical-align: top; text-align: left; }
