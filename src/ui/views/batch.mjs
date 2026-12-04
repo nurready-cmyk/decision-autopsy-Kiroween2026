@@ -304,24 +304,43 @@ function causeOfDeathCard(batch) {
   const { table } = store.get();
   const dx = diagnoseExternal(externalRows, { legacyDecide: (input) => runLegacy(table, input).decision });
   const nOfN = (c) => `consistent with ${c.explained} of ${dx.total}`;
+  const others = dx.fits.filter((f) => f.id !== 'legacy');
 
   const body = [];
-  if (dx.fits.length === 1) {
+  if (dx.legacyFits) {
+    // Every external decision matched the legacy table — lead with that, not a "cause of death".
+    body.push(h('p', { class: 'cod-verdict' }, icon('checkCircle', { size: 16 }),
+      h('span', {}, h('strong', {}, 'No disagreement with the legacy table.'),
+        ` The external system reached the same decision as the legacy table on all ${dx.total} order${dx.total === 1 ? '' : 's'}.`)));
+    if (others.length) {
+      body.push(h('p', { class: 'field-hint' }, 'Other simple behaviours that also fit the data (cannot be ruled out):'));
+      body.push(h('ul', { class: 'health-list' }, others.map((f) => h('li', {}, f.label))));
+    }
+  } else if (dx.fits.length === 1) {
     body.push(h('p', { class: 'cod-verdict' }, icon('analysis', { size: 16 }),
       h('span', {}, h('strong', {}, dx.fits[0].label), ` — ${nOfN(dx.fits[0])}.`)));
   } else if (dx.fits.length > 1) {
     body.push(h('p', { class: 'cod-verdict' }, icon('alert', { size: 16 }),
       h('span', {}, `${dx.fits.length} behaviours fit equally (each ${nOfN(dx.fits[0])}):`)));
     body.push(h('ul', { class: 'health-list' }, dx.fits.map((f) => h('li', {}, f.label))));
-    if (dx.probe) {
-      const p = dx.probe.input;
-      body.push(h('p', { class: 'field-hint' },
-        `Probe order to tell them apart — credit limit ${formatDollars(p.creditLimit)}, balance ${formatDollars(p.outstandingBalance)}, shipment ${formatDollars(p.shipmentValue)}:`));
-      body.push(h('ul', { class: 'health-list' }, dx.probe.answers.map((a) => h('li', {}, `${a.label}: `, decisionLabel(a.decision)))));
-    }
   } else {
     body.push(h('p', { class: 'cod-verdict' }, icon('alert', { size: 16 }),
       h('span', {}, `No single behaviour explains all ${dx.total}. Closest: `, h('strong', {}, dx.best.label), ` — ${nOfN(dx.best)}.`)));
+  }
+
+  // The smallest set of probe orders that tells the surviving behaviours apart.
+  if (dx.probes.length) {
+    body.push(h('p', { class: 'field-hint' },
+      `Run ${dx.probes.length === 1 ? 'this probe order' : `these ${dx.probes.length} probe orders`} to tell the surviving behaviours apart:`));
+    body.push(h('ol', { class: 'health-list' }, dx.probes.map((p) => h('li', {},
+      h('span', {}, `credit limit ${formatDollars(p.input.creditLimit)}, balance ${formatDollars(p.input.outstandingBalance)}, shipment ${formatDollars(p.input.shipmentValue)}:`),
+      h('ul', { class: 'health-list' }, p.answers.map((a) => h('li', {}, `${a.label}: `, decisionLabel(a.decision))))))));
+  }
+  // Behaviours that no order can separate are named explicitly.
+  for (const g of dx.inseparableGroups) {
+    body.push(h('p', { class: 'field-hint' },
+      h('strong', {}, 'Cannot be told apart by any order: '),
+      h('span', {}, `${g.labels.join('; ')}. They behave identically on every input, so this batch cannot distinguish them.`)));
   }
 
   return h('section', { class: 'card cause-of-death', 'aria-labelledby': 'cod-title' },

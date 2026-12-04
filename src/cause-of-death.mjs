@@ -24,27 +24,64 @@ export function candidateModels(legacyDecide = defaultLegacyDecide) {
 }
 
 const d = (dollars) => dollars * 100;
-// A fixed, deterministic set of valid probe orders spanning the distinguishing cases (exposure at
-// the limit, shipment-only over, balance-only over, well within, well over). Used to separate
-// candidates that survived the batch.
-const PROBES = Object.freeze([
-  { transactionId: 'PROBE-AT-LIMIT', creditLimit: d(100000), outstandingBalance: d(40000), shipmentValue: d(60000) },
-  { transactionId: 'PROBE-SHIPMENT-OVER', creditLimit: d(100000), outstandingBalance: 0, shipmentValue: d(150000) },
-  { transactionId: 'PROBE-BALANCE-OVER', creditLimit: d(100000), outstandingBalance: d(150000), shipmentValue: 0 },
-  { transactionId: 'PROBE-WITHIN', creditLimit: d(100000), outstandingBalance: d(10000), shipmentValue: d(10000) },
-  { transactionId: 'PROBE-OVER', creditLimit: d(100000), outstandingBalance: d(90000), shipmentValue: d(50000) },
-].map((p) => Object.freeze(p)));
+// A fixed probe pool: every combination of balance and shipment drawn from {0, one cent, $40k,
+// the limit, one cent over the limit, well over} at a $100k limit. This spans below / at /
+// one-cent-over / well-over on both axes and exposure exactly at and one cent over the limit —
+// enough to tell the candidate behaviours apart, or to conclude two are behaviourally identical.
+const PROBE_LIMIT = d(100000);
+const PROBE_VALUES = [0, 1, d(40000), PROBE_LIMIT, PROBE_LIMIT + 1, d(150000)];
+const PROBE_POOL = Object.freeze(PROBE_VALUES.flatMap((outstandingBalance, bi) =>
+  PROBE_VALUES.map((shipmentValue, si) => Object.freeze({
+    transactionId: `PROBE-${bi}-${si}`, creditLimit: PROBE_LIMIT, outstandingBalance, shipmentValue,
+  }))));
 
-// Find a probe on which the surviving candidates disagree (≥2 distinct answers), with each one's
-// answer. Returns null when they agree on every probe (indistinguishable on this set).
-function findProbe(fits) {
-  for (const input of PROBES) {
-    const answers = fits.map((c) => ({ id: c.id, label: c.label, decision: c.decide(input) }));
-    if (new Set(answers.map((a) => a.decision)).size > 1) {
-      return Object.freeze({ input, answers: Object.freeze(answers) });
+const sameVector = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+// Group the survivors by their answer vector over the whole pool, pick a greedy minimum set of
+// probes that distinguishes every separable pair, and report groups that no probe can separate.
+function separateFits(fits) {
+  if (fits.length < 2) return { probes: [], inseparableGroups: [] };
+  const vectors = fits.map((c) => PROBE_POOL.map((p) => c.decide(p)));
+
+  // Inseparable groups: survivors with identical answer vectors over the entire pool.
+  const classes = [];
+  fits.forEach((c, i) => {
+    const cls = classes.find((k) => sameVector(vectors[k.rep], vectors[i]));
+    if (cls) cls.members.push(i); else classes.push({ rep: i, members: [i] });
+  });
+  const inseparableGroups = classes
+    .filter((k) => k.members.length > 1)
+    .map((k) => Object.freeze({
+      ids: Object.freeze(k.members.map((m) => fits[m].id)),
+      labels: Object.freeze(k.members.map((m) => fits[m].label)),
+    }));
+
+  // Separable pairs: those that differ somewhere in the pool.
+  let pairs = [];
+  for (let i = 0; i < fits.length; i += 1) {
+    for (let j = i + 1; j < fits.length; j += 1) {
+      if (!sameVector(vectors[i], vectors[j])) pairs.push([i, j]);
     }
   }
-  return null;
+  // Greedy set cover: repeatedly take the probe distinguishing the most still-uncovered pairs.
+  const chosen = [];
+  while (pairs.length) {
+    let bestP = null;
+    let bestCover = [];
+    for (const p of PROBE_POOL) {
+      const cover = pairs.filter(([i, j]) => fits[i].decide(p) !== fits[j].decide(p));
+      if (cover.length > bestCover.length) { bestCover = cover; bestP = p; }
+    }
+    if (!bestP || bestCover.length === 0) break; // all remaining pairs are inseparable
+    chosen.push(bestP);
+    const covered = new Set(bestCover.map(([i, j]) => `${i},${j}`));
+    pairs = pairs.filter(([i, j]) => !covered.has(`${i},${j}`));
+  }
+  const probes = chosen.map((input) => Object.freeze({
+    input,
+    answers: Object.freeze(fits.map((c) => ({ id: c.id, label: c.label, decision: c.decide(input) }))),
+  }));
+  return { probes: Object.freeze(probes), inseparableGroups: Object.freeze(inseparableGroups) };
 }
 
 // rows: [{ input: {transactionId?, creditLimit, outstandingBalance, shipmentValue}, externalDecision }]
@@ -61,14 +98,16 @@ export function diagnoseExternal(rows, { legacyDecide = defaultLegacyDecide } = 
 
   const fits = candidates.filter((c) => total > 0 && c.explained === total);
   const best = candidates[0] ?? null;
-  const probe = fits.length > 1 ? findProbe(fits) : null;
+  const { probes, inseparableGroups } = separateFits(fits);
 
   const strip = (c) => (c ? Object.freeze({ id: c.id, label: c.label, explained: c.explained }) : null);
   return Object.freeze({
     total,
     candidates: Object.freeze(candidates.map(strip)),
     fits: Object.freeze(fits.map(strip)),
+    legacyFits: fits.some((c) => c.id === 'legacy'),
+    probes,
+    inseparableGroups,
     best: strip(best),
-    probe,
   });
 }
