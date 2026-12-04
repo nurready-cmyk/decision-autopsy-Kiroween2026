@@ -72,3 +72,21 @@ test-count claim to the number `node --test` prints after the features land.
 New scrollers get `position: relative` (sr-only containment, as in Wave 1). No inline styles,
 scripts or `innerHTML`; all text via `textContent`. File reading is local only (FileReader), so
 `connect-src 'self'` is unaffected.
+
+## Fixes (round 2)
+- `verifyReport(report, { defaultTableText } = {})`: parse the stored table, recompute SHA-256, then
+  REBUILD the expected report with `buildAuditReport`/`buildBatchReport` from the stored table + inputs
+  (batch: reconstruct transactions from `results`, validating each external `modernDecision` is
+  HOLD/SHIP) and deep-compare for the first differing path, ignoring `[timestamp, analysisRunAt,
+  review, inputSource, skipped, totals.skipped, note]`. Separately assert `totals.skipped ===
+  skipped.length`, and for a `default` source assert `sha256 === tableFingerprint(defaultTableText)`.
+  Empty `results` → `status: 'nothing'`. The result gains `status` ('reproduced'|'mismatch'|'nothing')
+  and `cannotVerify` (phrases for the UI). `MAX_REPORT_BYTES` raised to 8 MB.
+- `MAX_BATCH_ROWS = 10000` (src/batch-csv.mjs): the Batch view caps the rows it runs and says so; a
+  report built from the cap stays under `MAX_REPORT_BYTES` (tested).
+- Tour: each step has a `target` selector that is scrolled into view (fallback to the route heading);
+  step 2's text reflects whether the sample or the user's own text ran; `.tour-panel` is compact at
+  ≤560px.
+- File choosers: the `<input type=file>` is nested inside its label; `.file-btn:focus-within` shows the
+  shared focus ring. The CSV reader rejects NUL-byte (binary) files. The verify status article is fixed
+  ("an audit report").

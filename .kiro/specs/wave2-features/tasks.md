@@ -11,3 +11,12 @@
       "Choose CSV file" and "Download template" in Batch Check; BOM/size/empty/semicolon handling. (D1–D4)
 - [x] E. Docs: README EN/RU/ES/ZH describe only real features, same facts; test count set to the
       number `node --test` prints. (E1–E2)
+
+## Fixes (round 2)
+- [ ] F1-F5. Verify by rebuild-and-compare-every-field; parityRate/skipped-count/external checks;
+      default-source fingerprint; "nothing to verify"; list what cannot be verified. Tests per case.
+- [ ] F6. Raise MAX_REPORT_BYTES; cap batch rows (10,000) with a message; test a capped report fits.
+- [ ] F7. Tour: truthful Batch-step text; scroll the described element into view; compact panel.
+- [ ] F8. Focus ring on file-chooser buttons; reject binary CSV files.
+- [ ] F9. "an audit report" grammar.
+- [ ] F10. READMEs: wave2 spec (committed first) linked; real test count.

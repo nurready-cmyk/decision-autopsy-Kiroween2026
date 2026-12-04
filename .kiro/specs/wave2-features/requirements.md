@@ -78,3 +78,30 @@ D4. The reader SHALL strip a leading UTF-8 BOM, enforce a size limit (e.g. 1 MB)
 E1. README.md and the RU/ES/ZH translations SHALL describe only features that exist, with the
     same facts in all four.
 E2. Every README test-count claim SHALL match the number printed by `node --test`.
+
+## Fixes (round 2)
+
+F1 (B). Verification SHALL rebuild the expected report from the stored table and inputs using the
+   real report builders and compare EVERY field except an ignore list (timestamp, analysisRunAt,
+   review, inputSource, the skipped array, the boilerplate note). Edits to `explanation`,
+   `comparison.differences`, `decisionTable.name`, `totals.parityRate` or `totals.skipped` SHALL
+   therefore be caught.
+F2 (B). WHEN a batch report has no result rows, the outcome SHALL be "nothing to verify", not
+   "identical".
+F3 (B). `totals.skipped` SHALL equal `skipped.length`; an external row's `modernDecision` SHALL be
+   HOLD or SHIP; `totals.parityRate` SHALL match the recomputed rows.
+F4 (B). IF `decisionTable.source` is "default", its `sha256` SHALL equal the fingerprint of the
+   shipped default table and `file` SHALL be `data/credit-hold.dtable` (checked when the default
+   text is available); otherwise that check SHALL be listed as not performed.
+F5 (B). The UI SHALL list what cannot be verified: timestamps, the review, skipped rows, the input
+   source, and an external system's own decision.
+F6 (B/D). The report size limit SHALL cover the largest report the app can produce; the batch row
+   count SHALL be capped (10,000) with a clear message, and a capped report SHALL fit the limit.
+F7 (C). The Batch tour step SHALL describe what actually happened (sample loaded, or the user's own
+   orders run). On every step the described element SHALL be scrolled into view above the panel, and
+   the panel SHALL be compact on narrow screens.
+F8 (D). The file-chooser buttons SHALL show a visible focus ring under keyboard focus. The CSV
+   chooser SHALL reject binary files (NUL bytes) with a clear message.
+F9. Report-type wording SHALL be grammatical ("an audit report").
+F10 (E). The READMEs SHALL note the wave2 spec committed on its own before the code, with a link,
+   and SHALL show the real test count.
