@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run node --test on source save",
+      "trigger": "PostFileSave",
+      "description": "When a src/**/*.mjs or data/*.dtable file is saved, run the test suite and report failures. Read-only: never edits files.",
+      "matcher": "(src/.*\\.mjs|data/[^/]*\\.dtable)$",
+      "action": {
+        "type": "command",
+        "command": "cd /projects/sandbox/decision-autopsy-Kiroween2026 && node --test 2>&1 | tail -15",
+        "timeout": 120
+      }
+    }
+  ]
+}
