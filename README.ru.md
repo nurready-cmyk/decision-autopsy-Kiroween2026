@@ -1,3 +1,5 @@
+**▶ [Смотреть демо-видео](https://youtu.be/YfSWUcXF7R4)**
+
 Проект создан Nurlan Dyussembayev специально для Kiroween 2026 и ранее нигде не применялся.
 
 [![Decision Autopsy — Legacy Decision Parity & Evidence Engine](docs/banner-title.svg)](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)
