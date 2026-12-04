@@ -42,3 +42,20 @@ C2. The READMEs SHALL show the workflow status badge.
 D1. The READMEs (4 languages) SHALL describe only what exists, with the real `node --test` count.
 D2. A Kiro hook SHALL be mentioned only if a hook file is committed under `.kiro/hooks/` and has
     been seen to run.
+
+## Fixes (round 1)
+
+F1 (A4 revised). When more than one candidate explains all rows, the system SHALL show the
+   SMALLEST set of probe orders (greedy is acceptable) such that every pair of surviving candidates
+   that CAN be separated gives a different set of answers across that set. For each probe it SHALL
+   show what each surviving candidate would answer. A single probe is not enough when it leaves two
+   survivors with the same answer.
+F2 (A4b, new). The probe pool SHALL span zero, the limit, one cent over and combinations of balance
+   and shipment. IF two or more surviving candidates give the same answer on EVERY probe in that pool
+   (behaviourally identical — e.g. a custom table equal to "ignores the shipment value"), THEN the
+   system SHALL say so explicitly and name them, rather than showing no probe and no explanation.
+F3 (A11, new). IF every external decision matches the legacy table (the "same as the legacy table"
+   candidate explains all), THEN the system SHALL lead with "No disagreement with the legacy table"
+   and then list any other behaviours that also fit, instead of framing it as a cause of death.
+F4. The READMEs SHALL describe the probe behaviour as it now works (a smallest separating SET, and
+   the inseparable-group note), with the real test count.
