@@ -19,4 +19,4 @@
 - [x] F7. Tour: truthful Batch-step text; scroll the described element into view; compact panel.
 - [x] F8. Focus ring on file-chooser buttons; reject binary CSV files.
 - [x] F9. "an audit report" grammar.
-- [ ] F10. READMEs: wave2 spec (committed first) linked; real test count.
+- [x] F10. READMEs: wave2 spec (committed first) linked; real test count.

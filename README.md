@@ -10,7 +10,7 @@
 
 **[🔆 Open the live demo](https://nurready-cmyk.github.io/decision-autopsy-Kiroween2026/)** · [The problem](#-the-problem) · [Money at risk](#-how-much-money-is-at-risk) · [How it works](#-how-it-works) · [The revived table](#-the-revived-technology-a-living-decision-table) · [Proof](#-proof-you-can-check-yourself) · [Built with Kiro](#-how-we-built-it-with-kiro) · [Work with us](#-lets-work-together)
 
-Category: **Resurrection** &nbsp;·&nbsp; Status: hackathon demo (not a finished product) &nbsp;·&nbsp; 132 tests passing &nbsp;·&nbsp; MIT License
+Category: **Resurrection** &nbsp;·&nbsp; Status: hackathon demo (not a finished product) &nbsp;·&nbsp; 137 tests passing &nbsp;·&nbsp; MIT License
 
 ---
 
@@ -83,7 +83,7 @@ Then open **http://localhost:8000**. Any static file server works; it must be se
 Run the full test suite with:
 
 ```
-node --test        # 132 tests, Node's built-in runner, no dependencies
+node --test        # 137 tests, Node's built-in runner, no dependencies
 ```
 
 ## ⏱ 60-second judge walkthrough
@@ -98,7 +98,7 @@ Short on time? A **60-second tour** button in the app walks these five views for
 
 ## 🧪 Proof you can check yourself
 
-We don't ask you to take our word for it. A built-in **Test Lab** runs every scenario through the real engines, right in your browser, plus a deterministic 1,000-order boundary sweep that reports the smallest one-cent counterexample — and 132 automated tests back the logic. The Decision Table page also runs a logical **health check** of the rules (unreachable rules, ELSE gaps, order-hidden conflicts, dead conditions), and you can **verify any report** you downloaded by loading it back: it re-runs the engines on the report's own stored table and inputs and tells you whether it reproduces.
+We don't ask you to take our word for it. A built-in **Test Lab** runs every scenario through the real engines, right in your browser, plus a deterministic 1,000-order boundary sweep that reports the smallest one-cent counterexample — and 137 automated tests back the logic. The Decision Table page also runs a logical **health check** of the rules (unreachable rules, ELSE gaps, order-hidden conflicts, dead conditions), and you can **verify any report** you downloaded by loading it back: it re-runs the engines on the report's own stored table and inputs and tells you whether it reproduces.
 
 ![The Test Lab dashboard: pass/fail, match/discrepancy, and the parity rate](docs/screenshots/test-lab.png)
 
@@ -110,6 +110,7 @@ Only what is in the repository — each item links to files you can open and che
 
 - **Core engine first, then the spec.** The parser, the two engines, the comparison and the evidence were built and tested first; Kiro then wrote the feature spec *from that real architecture* — [requirements](.kiro/specs/decision-autopsy/requirements.md), [design](.kiro/specs/decision-autopsy/design.md), [tasks](.kiro/specs/decision-autopsy/tasks.md) in [`.kiro/specs/decision-autopsy/`](.kiro/specs/decision-autopsy/).
 - **Hardening was spec-first.** For the pre-submission correctness round, the bugfix spec with EARS acceptance criteria was written *before* the fixes, in [`.kiro/specs/stage1-hardening/`](.kiro/specs/stage1-hardening/).
+- **So was the next feature round.** [`.kiro/specs/wave2-features/`](.kiro/specs/wave2-features/) (table health, report verification, the tour, CSV upload) was committed on its own *before* any of that feature code — the git history shows the spec commit first.
 - **Steering keeps it consistent.** [`.kiro/steering/product.md`](.kiro/steering/product.md) pins the business rules; [`.kiro/steering/tech.md`](.kiro/steering/tech.md) pins the constraints (vanilla ES modules, no dependencies, no `package.json`, business code runs in both Node and the browser).
 
 We describe only what is in the repo. We revive the *idea* of the plain-text decision table; we do not run authentic historical COBOL. The migration defect in the modern engine is deliberate — it is the thing the product is built to catch.
@@ -134,7 +135,7 @@ Business decision checking · legacy system modernization · business-rule valid
 HTML, CSS, plain JavaScript (ES modules), Node.js built-in test runner, browser localStorage. No frameworks, no server, no database, no outside AI. Runs as a static site on GitHub Pages.
 
 ```
-node --test     # run the full test suite (132 tests)
+node --test     # run the full test suite (137 tests)
 ```
 
 ### Status
