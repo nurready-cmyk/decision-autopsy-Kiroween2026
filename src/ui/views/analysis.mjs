@@ -1,8 +1,12 @@
-// Analysis (home): suite metrics, scenario form, verdict, review + JSON audit report.
+// Analysis (home). Redesigned for a single focal point: a quiet inputs row, then the money at
+// risk (hero), the two decisions side by side, one trace-derived equation and a plain cause
+// sentence, two actions, and everything else folded into a collapsed "Details" disclosure.
+// Engines, numbers and the report format are untouched; this file only arranges and formats
+// values the engines/comparison/risk layer already produced. DOM + textContent only (strict CSP).
 import { CASES } from '../../cases.mjs';
 import { MONEY_FIELDS, InputError, normalizeInput, dollarsToCents } from '../../input.mjs';
 import { store, watch } from '../store.mjs';
-import { h, fill, nextId } from '../dom.mjs';
+import { h, fill } from '../dom.mjs';
 import { icon } from '../icons.mjs';
 import { runAnalysis, markInputsDirty } from '../actions.mjs';
 import { rootCauseSentence } from '../root-cause.mjs';
@@ -41,8 +45,8 @@ function errorMessage(e) {
 
 const sameInput = (a, b) => Boolean(a && b) && FIELDS.every((f) => a[f] === b[f]);
 
-// A verdict link that jumps to the scenario form and focuses it, so the input stays easy to
-// reach even when the verdict is shown above the form on small screens.
+// A link that jumps to the inputs row and focuses it, so the input stays easy to reach from the
+// Details disclosure.
 function editValuesLink() {
   const btn = h('button', { type: 'button', class: 'text-link verdict-edit-link' },
     icon('edit', { size: 14 }), h('span', {}, 'Edit values'));
@@ -57,18 +61,34 @@ function editValuesLink() {
 
 export function mountAnalysis(section) {
   section.append(viewHeader('analysis', 'Analysis',
-    'Edit any value to compare both engines instantly — the verdict and money at risk update as you type.'));
+    'One order runs through both engines. Edit any value and the result updates as you type.'));
 
   const form = scenarioForm();
+  // The verdict card keeps the `.verdict` class because the 60-second tour targets it.
   const verdict = h('section', { class: 'card verdict', 'aria-labelledby': 'verdict-title' });
-  const review = h('section', { class: 'card review', 'aria-labelledby': 'review-title' });
-  // The verdict is the first thing visible: the form + verdict grid comes first, and the demo
-  // suite metrics strip sits below it. On narrow screens the verdict is reordered above the form.
-  section.append(h('div', { class: 'analysis-grid' }, form.el, h('div', { class: 'analysis-results' }, verdict, review)));
-  section.append(metricsBlock());
 
-  watch((s) => [s.tableStatus, s.analysis, s.inputsDirty], (s) => renderVerdict(verdict, s));
-  mountReview(review);
+  // Shared, lightweight handle so the main "Download report" action can read the review that the
+  // Review card (inside Details) keeps for the current input + table fingerprint.
+  const reviewController = { input: null, fingerprint: null, review: null };
+
+  // One collapsed "Details" disclosure holds everything that is not the headline. It is built
+  // once so its stateful children (review, metrics) are never rebuilt; only `detailsDynamic` and
+  // the review card re-render from the store.
+  const detailsDynamic = h('div', { class: 'details-dynamic' });
+  const review = h('section', { class: 'card review', 'aria-labelledby': 'review-title' });
+  const metrics = metricsBlock();
+  const details = h('details', { class: 'disclosure analysis-details' },
+    h('summary', {},
+      icon('chevron', { size: 16, className: 'disclosure-chevron' }),
+      h('span', {}, 'Details'),
+      h('span', { class: 'analysis-details-hint' }, 'explanation, rules, timestamps, review, share, demo suite')),
+    h('div', { class: 'disclosure-body' }, detailsDynamic, review, metrics));
+
+  section.append(form.el, verdict, details);
+
+  watch((s) => [s.tableStatus, s.analysis, s.inputsDirty, s.tableSource], (s) => renderVerdict(verdict, s, reviewController));
+  watch((s) => [s.tableStatus, s.analysis, s.inputsDirty], (s) => renderDetailsDynamic(detailsDynamic, s));
+  mountReview(review, reviewController);
 
   // Once the engines are ready, show a live result immediately: restore the last analysed
   // scenario if one is saved, otherwise analyse the golden scenario already in the form.
@@ -93,65 +113,8 @@ export function mountAnalysis(section) {
 }
 
 // ---------------------------------------------------------------------------
-function metricsBlock() {
-  const meta = h('p', { class: 'block-meta' });
-  const cards = h('div', { class: 'metrics' });
-  const block = h('section', { class: 'metrics-block', 'aria-labelledby': 'metrics-title' },
-    h('div', { class: 'block-head' },
-      h('div', {},
-        h('h3', { id: 'metrics-title' }, 'Demo test suite results'),
-        meta),
-      h('a', { class: 'text-link', href: '#/test-lab' }, 'Open Test Lab', icon('arrowRight', { size: 14 }))),
-    cards);
-
-  // Static (non-interactive) card used while the suite is loading or unavailable.
-  const staticCard = (iconName, label, value, sub) => h('div', { class: 'metric is-static' },
-    h('p', { class: 'metric-label' }, icon(iconName, { size: 15 }), h('span', {}, label)),
-    h('p', { class: 'metric-value' }, value),
-    h('p', { class: 'metric-sub' }, sub));
-
-  // Clickable + keyboard-focusable disclosure: activating a card reveals a one-line,
-  // plain-language explanation of its number. Text is set via textContent (strict CSP).
-  const card = (iconName, label, value, explainText, tone) => {
-    const panelId = nextId('metric-explain');
-    const explain = h('p', { class: 'metric-explain', id: panelId, hidden: true, role: 'region' }, explainText);
-    const btn = h('button', {
-      type: 'button', class: `metric ${tone ?? ''}`, 'aria-expanded': 'false', 'aria-controls': panelId,
-    },
-    h('span', { class: 'metric-label' }, icon(iconName, { size: 15 }), h('span', {}, label)),
-    h('span', { class: 'metric-value' }, value),
-    h('span', { class: 'metric-hint' }, icon('info', { size: 13 }), h('span', {}, 'What is this?')));
-    btn.addEventListener('click', () => {
-      const open = btn.getAttribute('aria-expanded') === 'true';
-      btn.setAttribute('aria-expanded', String(!open));
-      explain.hidden = open;
-    });
-    return h('div', { class: 'metric-wrap' }, btn, explain);
-  };
-
-  watch((s) => [s.tableStatus, s.suite], (s) => {
-    if (s.tableStatus === 'error') {
-      fill(meta, 'The suite could not run: the legacy decision table did not load.');
-      fill(cards, ...['Scenarios executed', 'Matching', 'Discrepancies', 'Parity rate'].map((l) => staticCard('info', l, '—', 'Not available')));
-      return;
-    }
-    if (!s.suite) {
-      fill(meta, 'Running the demo scenarios with the real engines…');
-      fill(cards, ...['Scenarios executed', 'Matching', 'Discrepancies', 'Parity rate'].map((l) => staticCard('clock', l, '—', 'Running…')));
-      return;
-    }
-    const t = s.suite.totals;
-    fill(meta, `${t.executed} scenarios run with the real engines at ${formatTime(s.suite.runAt)}. Tap a card to see what each number means.`);
-    fill(cards,
-      card('lab', 'Scenarios', String(t.executed), `${t.executed} = orders we ran through both systems`),
-      card('checkCircle', 'Matching', String(t.match), `${t.match} = both systems agreed`, 'is-match'),
-      card('alert', 'Discrepancies', String(t.discrepancy), `${t.discrepancy} = the systems disagreed`, t.discrepancy ? 'is-discrepancy' : ''),
-      card('analysis', 'Parity rate', formatPercent(t.parityRate), `${formatPercent(t.parityRate)} = how often they agreed`));
-  });
-  return block;
-}
-
-// ---------------------------------------------------------------------------
+// Inputs: one compact, visually quiet row. Same engine-driven behaviour as before (debounced
+// live recalculation, inline validation, reset to golden); only the layout is condensed.
 function scenarioForm() {
   const inputs = {};
   const errors = {};
@@ -176,24 +139,20 @@ function scenarioForm() {
     const control = money
       ? h('div', { class: 'input-group' }, h('span', { class: 'input-prefix', 'aria-hidden': 'true' }, '$'), inputs[name])
       : inputs[name];
-    return h('div', { class: 'field' },
-      h('label', { class: 'field-label', for: id }, fieldLabel(name), money ? h('span', { class: 'field-unit' }, 'USD') : null),
+    return h('div', { class: `srow-field srow-field-${name}` },
+      h('label', { class: 'srow-label', for: id }, fieldLabel(name)),
       control,
-      h('p', { class: 'field-hint', id: `${id}-hint` }, HINTS[name]),
+      // Kept for screen readers (referenced by aria-describedby) but hidden to keep the row quiet.
+      h('p', { class: 'field-hint sr-only', id: `${id}-hint` }, HINTS[name]),
       errors[name]);
   };
 
-  const runBtn = h('button', { type: 'submit', class: 'btn btn-primary' }, icon('play'), h('span', {}, 'Run now'));
-  const resetBtn = h('button', { type: 'button', class: 'btn btn-secondary' }, icon('reset'), h('span', {}, 'Reset to golden'));
+  const resetBtn = h('button', { type: 'button', class: 'btn btn-secondary srow-reset' }, icon('reset', { size: 14 }), h('span', {}, 'Reset'));
 
-  const el = h('form', { class: 'card scenario', novalidate: true, 'aria-labelledby': 'form-title' },
-    h('div', { class: 'card-head' },
-      h('h3', { id: 'form-title' }, 'Scenario input'),
-      badge),
-    h('p', { class: 'card-lede' }, 'Amounts in dollars, stored as exact integer cents. The result updates automatically as you type.'),
-    ...FIELDS.map(fieldEl),
-    formMessage,
-    h('div', { class: 'form-actions' }, runBtn, resetBtn));
+  const el = h('form', { class: 'scenario-row', novalidate: true, 'aria-label': 'Scenario input' },
+    h('div', { class: 'srow-fields' }, ...FIELDS.map(fieldEl)),
+    h('div', { class: 'srow-foot' }, badge, resetBtn),
+    formMessage);
 
   // Parse with the shared input module: dollarsToCents per amount, normalizeInput for the whole record.
   function read() {
@@ -228,11 +187,10 @@ function scenarioForm() {
     const { input } = read();
     const golden = sameInput(input, GOLDEN);
     badge.className = `badge ${golden ? 'badge-demo' : 'badge-neutral'}`;
-    fill(badge, icon(golden ? 'info' : 'file', { size: 14 }), golden ? 'Demo data · GOLDEN scenario' : 'Custom scenario');
+    fill(badge, icon(golden ? 'info' : 'file', { size: 14 }), golden ? 'Demo · GOLDEN scenario' : 'Custom scenario');
   }
 
-  // Live recalculation: a short debounce after any edit re-runs the analysis automatically,
-  // so the verdict, money-at-risk tile and explanation follow the input with no button press.
+  // Live recalculation: a short debounce after any edit re-runs the analysis automatically.
   // Invalid input shows the inline field messages and never runs (and never crashes).
   const DEBOUNCE_MS = 250;
   let liveTimer = null;
@@ -259,8 +217,7 @@ function scenarioForm() {
       return;
     }
     if (analysis && !analysis.error && sameInput(input, analysis.input)) {
-      // The current input matches the shown analysis, so the verdict is current, not stale —
-      // clear any dirty flag left by a transient invalid value that was then restored.
+      // The current input matches the shown analysis, so the verdict is current, not stale.
       markInputsDirty(false);
       formMessage.className = 'form-message';
       fill(formMessage);
@@ -304,32 +261,27 @@ function scenarioForm() {
       showError(f, found.get(f));
     }
     if (!input) {
-      markInputsDirty(true); // invalid input: the shown verdict is now stale
-      fill(formMessage, icon('alert', { size: 16 }),
-        h('span', {}, `Fix ${found.size === 1 ? 'the highlighted field' : `the ${found.size} highlighted fields`} to run the analysis.`));
-      formMessage.className = 'form-message is-error';
+      markInputsDirty(true);
+      liveMessage('is-error', 'alert', `Fix ${found.size === 1 ? 'the highlighted field' : `the ${found.size} highlighted fields`} to run the analysis.`);
       inputs[FIELDS.find((f) => found.has(f))].focus();
       return;
     }
     const { tableStatus } = store.get();
     if (tableStatus !== 'ready') {
-      formMessage.className = 'form-message is-error';
-      fill(formMessage, icon('alert', { size: 16 }), h('span', {},
+      liveMessage('is-error', 'alert',
         tableStatus === 'loading' ? 'The legacy decision table is still loading. Try again in a moment.'
-          : 'The legacy decision table is unavailable, so the comparison cannot run.'));
+          : 'The legacy decision table is unavailable, so the comparison cannot run.');
       return;
     }
     const a = runAnalysis(input);
-    formMessage.className = 'form-message is-success';
-    fill(formMessage, icon('checkCircle', { size: 16 }), h('span', {}, `Analysis complete at ${formatTime(a.runAt)}.`));
+    liveMessage('is-success', 'checkCircle', `Analysis complete at ${formatTime(a.runAt)}.`);
   });
 
   resetBtn.addEventListener('click', () => {
     setValues(GOLDEN);
     if (store.get().tableStatus === 'ready') {
       const a = runAnalysis(normalizeInput(GOLDEN));
-      formMessage.className = 'form-message is-success';
-      fill(formMessage, icon('checkCircle', { size: 16 }), h('span', {}, `Golden scenario restored and analysed at ${formatTime(a.runAt)}.`));
+      liveMessage('is-success', 'checkCircle', `Golden scenario restored and analysed at ${formatTime(a.runAt)}.`);
     }
   });
 
@@ -338,117 +290,285 @@ function scenarioForm() {
 }
 
 // ---------------------------------------------------------------------------
-function renderVerdict(root, s) {
-  if (s.tableStatus === 'loading') return fill(root, loadingState('Loading the legacy decision table…'));
-  if (s.tableStatus === 'error') return fill(root, tableErrorState(s.tableError));
+// Verdict: hero (money at risk), the two decisions, the equation + cause, and the two actions.
+const riskState = (a) => {
+  if (a.comparison.status === 'MATCH') return 'match';
+  return a.risk.amountAtRisk > 0 ? 'risk' : 'diff';
+};
+
+function heroBlock(a, state) {
+  if (state === 'risk') {
+    // The one warning light on the screen: the money a wrong go-live would release, as the
+    // largest text on the page. Amount comes from the tested risk layer (a.risk.amountAtRisk).
+    return h('div', { class: 'hero is-risk' },
+      h('p', { class: 'hero-amount' }, formatDollars(a.risk.amountAtRisk)),
+      h('p', { class: 'hero-sub' }, 'would be shipped by mistake'));
+  }
+  return h('div', { class: 'hero is-calm' },
+    h('p', { class: 'hero-amount is-text' },
+      icon(state === 'match' ? 'checkCircle' : 'info', { size: 26 }),
+      h('span', {}, 'No money at risk')),
+    h('p', { class: 'hero-sub' }, state === 'match'
+      ? 'Both systems reach the same decision.'
+      : 'The decisions differ, but nothing would be wrongly shipped.'));
+}
+
+function decisionCards(a, state) {
+  const match = state === 'match';
+  const mark = h('div', { class: 'dcard-mark', 'aria-hidden': 'true' },
+    match ? h('span', { class: 'dcard-eq' }, '=') : icon('notEqual', { size: 24 }));
+  const srMark = h('span', { class: 'sr-only' }, match ? 'equals' : 'does not equal');
+  const card = (label, decision, accent) => h('div', { class: `dcard ${accent ? 'is-risk' : ''}` },
+    h('p', { class: 'dcard-label' }, label),
+    h('p', { class: 'dcard-decision' }, decisionLabel(decision, { size: 20 })));
+  return h('div', { class: 'decision-cards' },
+    card('Old system', a.legacy.decision, false),
+    mark, srMark,
+    card('New system', a.modern.decision, state === 'risk'));
+}
+
+// One visual equation, built ONLY from the recorded traces. It is returned only when the traces
+// actually show the pattern it would draw: a computed value (e.g. exposure) that differs because
+// the modern engine never read one of its two operands, with arithmetic consistent across both
+// traces. Otherwise null — no equation is drawn and no cause is claimed that the traces do not show.
+function buildEquation(a) {
+  if (!a || a.error || a.comparison.status !== 'DISCREPANCY') return null;
+  const diffs = a.comparison.differences ?? [];
+  const computedDiff = diffs.find((d) => d.kind === 'computed-value');
+  const unread = diffs.find((d) => d.kind === 'field-read' && d.legacy === 'read' && d.modern === 'not read');
+  if (!computedDiff || !unread) return null;
+  const legacyC = a.legacy.trace.computed.find((c) => c.name === computedDiff.subject);
+  const modernC = a.modern.trace.computed.find((c) => c.name === computedDiff.subject);
+  if (!legacyC || !modernC) return null;
+  const operands = Object.entries(legacyC.operands);
+  if (operands.length !== 2) return null;
+  const missingEntry = operands.find(([k]) => k === unread.subject);
+  const keptEntry = operands.find(([k]) => k !== unread.subject);
+  if (!missingEntry || !keptEntry) return null;
+  const missingValue = missingEntry[1];
+  const keptValue = keptEntry[1];
+  if (!Number.isSafeInteger(missingValue) || !Number.isSafeInteger(keptValue)) return null;
+  // The equation must be literally true per the traces: the two operands sum to the legacy total,
+  // the modern engine used only the operand it read, and the gap is exactly the un-read amount.
+  if (keptValue + missingValue !== legacyC.result) return null;
+  if (modernC.result !== keptValue) return null;
+  if (legacyC.result - modernC.result !== missingValue) return null;
+  return {
+    computedLabel: fieldLabel(legacyC.name),
+    terms: operands.map(([k, v]) => ({ label: fieldLabel(k), value: v })),
+    legacyTotal: legacyC.result,
+    modernTotal: modernC.result,
+    missing: { label: fieldLabel(unread.subject), value: missingValue },
+    limit: a.input.creditLimit,
+  };
+}
+
+const eqTerm = (value, caption) => h('span', { class: 'eq-term' },
+  h('span', { class: 'eq-num' }, formatDollars(value)),
+  caption ? h('span', { class: 'eq-cap' }, caption) : null);
+
+// Over / at / within the limit — read straight off the trace totals, never a claimed decision.
+function limitRel(total, limit) {
+  if (total > limit) return `over the ${formatDollars(limit)} limit`;
+  if (total === limit) return `at the ${formatDollars(limit)} limit`;
+  return `within the ${formatDollars(limit)} limit`;
+}
+
+function equationBlock(eq) {
+  const [t1, t2] = eq.terms;
+  return h('div', { class: 'equation', role: 'group', 'aria-label': 'How the two systems reached different totals' },
+    h('div', { class: 'eq-row' },
+      h('span', { class: 'eq-side' }, 'Old'),
+      eqTerm(t1.value, t1.label),
+      h('span', { class: 'eq-op' }, '+'),
+      eqTerm(t2.value, t2.label),
+      h('span', { class: 'eq-op' }, '='),
+      eqTerm(eq.legacyTotal, eq.computedLabel),
+      h('span', { class: 'eq-rel' }, limitRel(eq.legacyTotal, eq.limit))),
+    h('div', { class: 'eq-row eq-row-new' },
+      h('span', { class: 'eq-side' }, 'New'),
+      eqTerm(eq.modernTotal, eq.computedLabel),
+      h('span', { class: 'eq-missing' }, h('span', { class: 'eq-num' }, formatDollars(eq.missing.value)), h('span', { class: 'eq-cap' }, 'missing')),
+      h('span', { class: 'eq-rel' }, limitRel(eq.modernTotal, eq.limit))));
+}
+
+function downloadReport(reviewController, statusEl) {
+  const { analysis, table, tableSource, tableText, tableFingerprint } = store.get();
+  if (!analysis || analysis.error || !table) return;
+  const matches = reviewController
+    && reviewController.input === analysis.input && reviewController.fingerprint === tableFingerprint;
+  const review = matches && reviewController.review
+    ? reviewController.review
+    : loadReview(analysis.input, tableFingerprint);
+  const report = buildAuditReport({
+    analysis, review, tableName: table.name, tableSource, tableText, tableFingerprint,
+  });
+  const name = reportFileName(report);
+  downloadJSON(name, report);
+  if (statusEl) {
+    statusEl.className = 'download-status is-success';
+    fill(statusEl, icon('checkCircle', { size: 14 }), `Downloaded ${name}`);
+  }
+}
+
+function actionsRow(reviewController, stale) {
+  const status = h('p', { class: 'download-status', 'aria-live': 'polite' });
+  const hint = h('p', { class: 'field-hint download-disabled-hint' },
+    icon('alert', { size: 14 }),
+    h('span', {}, 'The input is invalid or changed, so the result is outdated. Let a valid analysis run to enable the report.'));
+  hint.hidden = !stale;
+  const dl = h('button', { type: 'button', class: 'btn btn-secondary' }, icon('download'), h('span', {}, 'Download report'));
+  dl.disabled = stale;
+  dl.addEventListener('click', () => downloadReport(reviewController, status));
+  return h('div', { class: 'verdict-actions-wrap' },
+    h('div', { class: 'verdict-actions' },
+      h('a', { class: 'btn btn-primary', href: '#/evidence' }, h('span', {}, 'See evidence'), icon('arrowRight', { size: 15 })),
+      dl),
+    status, hint);
+}
+
+function renderVerdict(root, s, reviewController) {
+  if (s.tableStatus === 'loading') {
+    return fill(root, h('h3', { id: 'verdict-title', class: 'sr-only' }, 'Verdict'), loadingState('Loading the legacy decision table…'));
+  }
+  if (s.tableStatus === 'error') {
+    return fill(root, h('h3', { id: 'verdict-title', class: 'sr-only' }, 'Verdict'), tableErrorState(s.tableError));
+  }
   if (!s.analysis) {
-    return fill(root,
-      h('h3', { id: 'verdict-title', class: 'sr-only' }, 'Verdict'),
+    return fill(root, h('h3', { id: 'verdict-title', class: 'sr-only' }, 'Verdict'),
       emptyState({
         iconName: 'analysis',
         title: 'No analysis yet',
-        body: 'The golden demo scenario is loaded in the form. Run the analysis to compare the legacy and the modern engine.',
+        body: 'The golden demo scenario is loaded above. Edit any value to compare the legacy and the modern engine.',
       }));
   }
-
-  // The engines could not evaluate this input (e.g. an overflowing COMPUTE in a custom table).
-  if (s.analysis.error) {
+  const a = s.analysis;
+  if (a.error) {
+    // The engines could not evaluate this input (e.g. an overflowing COMPUTE in a custom table).
     return fill(root,
-      h('div', { class: 'card-head' },
-        h('h3', { id: 'verdict-title' }, 'Verdict'),
-        h('p', { class: 'card-meta' }, icon('clock', { size: 14 }), `Transaction ${s.analysis.input.transactionId}`)),
+      h('h3', { id: 'verdict-title', class: 'sr-only' }, 'Verdict'),
       notice('warning', 'alert',
-        h('p', {}, h('strong', {}, 'This scenario could not be evaluated. '),
-          h('span', {}, s.analysis.error.message)),
-        h('p', {}, 'No decision or money-at-risk is shown because the engines did not return a result. '
+        h('p', {}, h('strong', {}, 'This scenario could not be evaluated. '), h('span', {}, a.error.message)),
+        h('p', {}, 'No decision or money at risk is shown because the engines did not return a result. '
           + 'Adjust the input or the decision table and try again. The report download is disabled until a valid analysis runs.')));
   }
 
+  const state = riskState(a);
+  const stale = s.inputsDirty;
+  const eq = buildEquation(a);
+  const cause = rootCauseSentence(a);
+
+  return fill(root,
+    h('h3', { id: 'verdict-title', class: 'sr-only' }, 'Verdict'),
+    stale
+      ? notice('warning', 'alert', h('p', {}, 'The input is invalid or has changed since this analysis, so the result below is outdated. '
+        + 'Fix the highlighted fields to update it — the report download is disabled until a valid analysis runs.'))
+      : null,
+    h('div', { class: `verdict-body is-${state} ${stale ? 'is-stale' : ''}` },
+      heroBlock(a, state),
+      decisionCards(a, state),
+      eq ? equationBlock(eq) : null,
+      cause ? h('p', { class: 'cause' }, cause) : null,
+      s.tableSource === 'custom'
+        ? h('p', { class: 'verdict-note' }, icon('info', { size: 13 }), h('span', {}, 'Values come from the custom decision table you applied.'))
+        : null),
+    actionsRow(reviewController, stale),
+    h('p', { class: 'sr-only', role: 'status' },
+      state === 'match' ? 'Analysis complete: both systems agree, no money at risk.'
+        : state === 'risk' ? `Analysis complete: discrepancy, ${formatDollars(a.risk.amountAtRisk)} at risk.`
+          : 'Analysis complete: the decisions differ, no money at risk.'));
+}
+
+// ---------------------------------------------------------------------------
+// Details (collapsed): the long explanation, rule names, timestamps, supporting/technical
+// differences and the share row. The Review card and the demo suite metrics live in the same
+// disclosure but are mounted once (below), so they are not rebuilt here.
+function renderDetailsDynamic(root, s) {
   const a = s.analysis;
+  if (s.tableStatus !== 'ready' || !a || a.error) {
+    return fill(root, h('p', { class: 'card-lede' }, 'The full breakdown appears here once a valid analysis has run.'));
+  }
   const { status, differences, explanation } = a.comparison;
   const match = status === 'MATCH';
-  const cause = rootCauseSentence(a);
   const id = a.input.transactionId;
   const lede = match
     ? `Both systems would ${decisionPhrase(a.legacy.decision)} for transaction ${id}.${differences.length ? ' They still work differently inside, so other transactions may not match.' : ''}`
     : `For transaction ${id}, the legacy system would ${decisionPhrase(a.legacy.decision)}, but the new system would ${decisionPhrase(a.modern.decision)}. Going live as-is changes this decision.`;
 
-  const engineCell = (label, result, ruleNote) => h('div', { class: 'verdict-cell' },
-    h('p', { class: 'eyebrow' }, label),
-    h('p', { class: 'verdict-decision' }, decisionLabel(result.decision, { size: 18 })),
-    h('p', { class: 'verdict-sub' }, ruleNote));
-
   return fill(root,
-    h('div', { class: 'card-head' },
-      h('h3', { id: 'verdict-title' }, 'Verdict'),
-      h('p', { class: 'card-meta' }, icon('clock', { size: 14 }), `Transaction ${id} · analysed ${formatTime(a.runAt)}`)),
-    s.inputsDirty ? notice('warning', 'alert', h('p', {}, 'The current input is invalid or has changed since this analysis, so this verdict is stale. Fix the highlighted fields to update it — the report download is disabled until a valid analysis runs.')) : null,
-    cause ? h('p', { class: 'root-cause' }, icon('analysis', { size: 16 }), h('span', {}, cause)) : null,
-    h('div', { class: `verdict-strip ${match ? 'is-match' : 'is-discrepancy'}` },
-      engineCell('Legacy engine', a.legacy, `Rule ${a.legacy.trace.matchedRule} · decision table`),
-      engineCell('Modern engine', a.modern, `Rule ${a.modern.trace.matchedRule} · rules engine`),
-      h('div', { class: 'verdict-cell verdict-status' },
-        h('p', { class: 'eyebrow' }, 'Comparison'),
-        h('p', { class: 'verdict-status-text' }, icon(match ? 'checkCircle' : 'alert', { size: 18 }),
-          h('span', {}, match ? 'MATCH' : 'DISCREPANCY DETECTED')),
-        h('p', { class: 'verdict-sub' }, match ? 'Both engines agree' : 'The engines disagree'))),
-    riskTile(a),
-    h('p', { class: 'verdict-lede' }, lede),
-    shareRow(a),
+    h('p', { class: 'card-meta details-meta' }, icon('clock', { size: 14 }),
+      `Transaction ${id} · analysed ${formatTime(a.runAt)} · legacy rule ${a.legacy.trace.matchedRule} · modern rule ${a.modern.trace.matchedRule}`),
     h('div', { class: `explanation ${match ? '' : 'is-discrepancy'}` },
       h('h4', {}, 'Explanation'),
       h('p', { class: 'explanation-text' }, explanation),
       h('p', { class: 'explanation-note' }, 'Generated by the comparison module from the traces both engines recorded while running. Amounts are shown in dollars.')),
+    h('p', { class: 'verdict-lede' }, lede),
     match && differences.length ? supportingDifferences(a) : null,
     technicalDetails(a),
+    shareRow(a),
     h('div', { class: 'verdict-links' },
       editValuesLink(),
       h('a', { class: 'text-link', href: '#/evidence' }, 'Open the evidence', icon('arrowRight', { size: 14 })),
-      h('a', { class: 'text-link', href: '#/decision-table' }, `See rule ${a.legacy.trace.matchedRule} in the decision table`, icon('arrowRight', { size: 14 }))),
-    h('p', { class: 'sr-only', role: 'status' }, `Analysis complete: ${match ? 'match' : 'discrepancy detected'}.`));
+      h('a', { class: 'text-link', href: '#/decision-table' }, `See rule ${a.legacy.trace.matchedRule} in the decision table`, icon('arrowRight', { size: 14 }))));
 }
 
-// The business headline: how much money a wrong go-live would release. The amounts come
-// from the comparison layer (a.risk, computed and tested there); the UI only formats them.
-function riskTile(a) {
-  const { amountAtRisk, overLimitBy } = a.risk;
-  if (amountAtRisk > 0) {
-    const shipment = formatDollars(a.input.shipmentValue);
-    const limit = formatDollars(a.input.creditLimit);
-    // The "over the limit" clause only makes sense when the legacy engine actually saw the
-    // account past its limit (overLimitBy > 0). With a custom table a HOLD can come from a
-    // different rule, so we omit the clause rather than print a misleading "$0 over".
-    const overClause = overLimitBy > 0
-      ? ` — it pushes the customer ${formatDollars(overLimitBy)} over their ${limit} limit.`
-      : '.';
-    // Money at risk: the one "warning light" on the screen. Focal point, amber accent.
-    return h('div', { class: 'risk-tile is-risk is-focus' },
-      h('p', { class: 'risk-headline' },
-        h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('alert', { size: 18 })),
-        h('span', {}, `${formatDollars(amountAtRisk)} at risk`)),
-      h('p', { class: 'risk-detail' },
-        `The new system would release a ${shipment} shipment the old system would hold${overClause}`));
-  }
-  const match = a.comparison.status === 'MATCH';
-  // Both systems agree with nothing at risk: a calm, positive "all clear" state, no animation.
-  if (match) {
-    return h('div', { class: 'risk-tile is-safe is-allclear' },
-      h('p', { class: 'risk-headline' },
-        h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('checkCircle', { size: 18 })),
-        h('span', {}, 'All clear — both systems agree')),
-      h('p', { class: 'risk-detail' }, 'Both systems reach the same decision. $0 at risk.'));
-  }
-  // The decisions DIFFER, but this divergence does not release a shipment the old system would
-  // hold (e.g. legacy SHIP vs modern HOLD, or custom actions). Rather than claim "$0 at risk",
-  // state exactly how the two decisions differ.
-  return h('div', { class: 'risk-tile is-diff' },
-    h('p', { class: 'risk-headline' },
-      h('span', { class: 'risk-icon', 'aria-hidden': 'true' }, icon('alert', { size: 18 })),
-      h('span', {}, 'Decisions differ')),
-    h('p', { class: 'risk-detail' },
-      `The systems disagree: the legacy system would ${decisionPhrase(a.legacy.decision)} `
-      + `while the modern system would ${decisionPhrase(a.modern.decision)}. This particular divergence `
-      + 'does not release a shipment the old system would hold, so no money-at-risk amount applies here.'));
+// ---------------------------------------------------------------------------
+function metricsBlock() {
+  const meta = h('p', { class: 'block-meta' });
+  const cards = h('div', { class: 'metrics' });
+  const block = h('section', { class: 'metrics-block', 'aria-labelledby': 'metrics-title' },
+    h('div', { class: 'block-head' },
+      h('div', {},
+        h('h3', { id: 'metrics-title' }, 'Demo test suite results'),
+        meta),
+      h('a', { class: 'text-link', href: '#/test-lab' }, 'Open Test Lab', icon('arrowRight', { size: 14 }))),
+    cards);
+
+  // Static (non-interactive) card used while the suite is loading or unavailable.
+  const staticCard = (iconName, label, value, sub) => h('div', { class: 'metric is-static' },
+    h('p', { class: 'metric-label' }, icon(iconName, { size: 15 }), h('span', {}, label)),
+    h('p', { class: 'metric-value' }, value),
+    h('p', { class: 'metric-sub' }, sub));
+
+  // Clickable + keyboard-focusable disclosure: activating a card reveals a one-line,
+  // plain-language explanation of its number. Text is set via textContent (strict CSP).
+  const card = (iconName, label, value, explainText, tone) => {
+    const panelId = `metric-explain-${label.toLowerCase().replace(/\s+/g, '-')}`;
+    const explain = h('p', { class: 'metric-explain', id: panelId, hidden: true, role: 'region' }, explainText);
+    const btn = h('button', {
+      type: 'button', class: `metric ${tone ?? ''}`, 'aria-expanded': 'false', 'aria-controls': panelId,
+    },
+    h('span', { class: 'metric-label' }, icon(iconName, { size: 15 }), h('span', {}, label)),
+    h('span', { class: 'metric-value' }, value),
+    h('span', { class: 'metric-hint' }, icon('info', { size: 13 }), h('span', {}, 'What is this?')));
+    btn.addEventListener('click', () => {
+      const open = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', String(!open));
+      explain.hidden = open;
+    });
+    return h('div', { class: 'metric-wrap' }, btn, explain);
+  };
+
+  watch((s) => [s.tableStatus, s.suite], (s) => {
+    if (s.tableStatus === 'error') {
+      fill(meta, 'The suite could not run: the legacy decision table did not load.');
+      fill(cards, ...['Scenarios executed', 'Matching', 'Discrepancies', 'Parity rate'].map((l) => staticCard('info', l, '—', 'Not available')));
+      return;
+    }
+    if (!s.suite) {
+      fill(meta, 'Running the demo scenarios with the real engines…');
+      fill(cards, ...['Scenarios executed', 'Matching', 'Discrepancies', 'Parity rate'].map((l) => staticCard('clock', l, '—', 'Running…')));
+      return;
+    }
+    const t = s.suite.totals;
+    fill(meta, `${t.executed} scenarios run with the real engines at ${formatTime(s.suite.runAt)}. Tap a card to see what each number means.`);
+    fill(cards,
+      card('lab', 'Scenarios', String(t.executed), `${t.executed} = orders we ran through both systems`),
+      card('checkCircle', 'Matching', String(t.match), `${t.match} = both systems agreed`, 'is-match'),
+      card('alert', 'Discrepancies', String(t.discrepancy), `${t.discrepancy} = the systems disagreed`, t.discrepancy ? 'is-discrepancy' : ''),
+      card('analysis', 'Parity rate', formatPercent(t.parityRate), `${formatPercent(t.parityRate)} = how often they agreed`));
+  });
+  return block;
 }
 
 // One-line, plain summary of the result for sharing (never the JSON file). Money is shown
@@ -461,7 +581,6 @@ function shareSummary(a) {
 }
 
 // "Share result" row: WhatsApp / Telegram / Email, each pre-filled with the summary + live URL.
-// wa.me and mailto carry the full message; t.me takes the URL and text separately. All encoded.
 function shareRow(a) {
   const summary = shareSummary(a);
   const message = `${summary} ${LIVE_URL}`;
@@ -535,16 +654,19 @@ function technicalDetails(a) {
 }
 
 // ---------------------------------------------------------------------------
-function mountReview(root) {
+function mountReview(root, reviewController) {
   let current = null; // { input, review, fingerprint }
   // The review follows both the analysed input AND the active table fingerprint, so an
   // approval recorded against one rule set is never shown against a different one.
   watch((s) => [s.tableStatus, s.analysis, s.tableFingerprint], (s) => {
-    if (!s.analysis) {
+    if (!s.analysis || s.analysis.error) {
       current = null;
+      reviewController.input = null;
+      reviewController.fingerprint = null;
+      reviewController.review = null;
       return fill(root,
         h('h3', { id: 'review-title' }, 'Review'),
-        h('p', { class: 'card-lede' }, 'After an analysis runs, record your decision here and download the audit report.'));
+        h('p', { class: 'card-lede' }, 'After a valid analysis runs, record your decision here. It is saved in this browser and included in the downloaded report.'));
     }
     if (current && current.input === s.analysis.input && current.fingerprint === s.tableFingerprint) return;
     current = {
@@ -552,19 +674,17 @@ function mountReview(root) {
       fingerprint: s.tableFingerprint,
       review: loadReview(s.analysis.input, s.tableFingerprint),
     };
-    renderReview(root, current);
-  });
-  // The report download follows the stale/invalid flag without re-rendering the whole card.
-  watch((s) => [s.inputsDirty], (s) => {
-    if (current && current.setDownloadEnabled) current.setDownloadEnabled(!s.inputsDirty);
+    reviewController.input = current.input;
+    reviewController.fingerprint = current.fingerprint;
+    reviewController.review = current.review;
+    renderReview(root, current, reviewController);
   });
 }
 
 const REVIEW_ICONS = { Pending: 'pending', Approved: 'checkCircle', Rejected: 'xCircle' };
 
-function renderReview(root, current) {
+function renderReview(root, current, reviewController) {
   const saveStatus = h('p', { class: 'save-status', 'aria-live': 'polite' });
-  const downloadStatus = h('p', { class: 'download-status', 'aria-live': 'polite' });
   const showSaved = (ok) => {
     const r = current.review;
     if (!ok) {
@@ -577,6 +697,7 @@ function renderReview(root, current) {
   };
   const update = (patch) => {
     current.review = Object.freeze({ ...current.review, ...patch, updatedAt: new Date().toISOString() });
+    reviewController.review = current.review;
     showSaved(saveReview(current.input, current.review, current.fingerprint));
   };
 
@@ -591,37 +712,14 @@ function renderReview(root, current) {
   comment.value = current.review.comment;
   comment.addEventListener('input', () => update({ comment: comment.value }));
 
-  const downloadBtn = h('button', { type: 'button', class: 'btn btn-primary' }, icon('download'), h('span', {}, 'Download JSON audit report'));
-  const downloadHint = h('p', { class: 'field-hint download-disabled-hint', hidden: true },
-    icon('alert', { size: 14 }), h('span', {}, 'The input is invalid or changed, so this verdict is stale. Fix it and let a valid analysis run to enable the report.'));
-  // Report download is only available for a valid, freshly analysed scenario.
-  current.setDownloadEnabled = (enabled) => {
-    downloadBtn.disabled = !enabled;
-    downloadHint.hidden = enabled;
-  };
-  downloadBtn.addEventListener('click', () => {
-    const { analysis, table, tableSource, tableText, tableFingerprint } = store.get();
-    const report = buildAuditReport({
-      analysis, review: current.review, tableName: table.name, tableSource, tableText, tableFingerprint,
-    });
-    const name = reportFileName(report);
-    downloadJSON(name, report);
-    downloadStatus.className = 'download-status is-success';
-    fill(downloadStatus, icon('checkCircle', { size: 14 }), `Downloaded ${name}`);
-  });
-
   fill(root,
     h('div', { class: 'card-head' },
       h('h3', { id: 'review-title' }, 'Review'),
       h('p', { class: 'card-meta' }, `Transaction ${current.input.transactionId}`)),
-    h('p', { class: 'card-lede' }, 'Record your sign-off for this exact scenario. It is stored in this browser only and never changes the engine results.'),
+    h('p', { class: 'card-lede' }, 'Record your sign-off for this exact scenario. It is stored in this browser only and never changes the engine results. Use "Download report" above to save the full JSON audit report, which includes this review.'),
     h('fieldset', { class: 'fieldset' }, h('legend', { class: 'field-label' }, 'Review status'), radios),
     h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'review-comment' }, 'Comment'), comment),
     saveStatus,
-    h('div', { class: 'form-actions' }, downloadBtn),
-    downloadHint,
-    h('p', { class: 'field-hint' }, 'The report contains the input, both engine results and traces, the comparison, the explanation, your review, the decision-table source and its SHA-256, and a timestamp.'),
-    downloadStatus);
+    h('p', { class: 'field-hint' }, 'The report contains the input, both engine results and traces, the comparison, the explanation, your review, the decision-table source and its SHA-256, and a timestamp.'));
   showSaved(true);
-  current.setDownloadEnabled(!store.get().inputsDirty);
 }

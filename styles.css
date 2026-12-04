@@ -297,13 +297,22 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 }
 
 /* ---------- Analysis layout ---------- */
-.analysis-grid { display: grid; grid-template-columns: minmax(280px, 330px) 1fr; gap: 12px; align-items: start; }
-.analysis-results { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.scenario { position: sticky; top: 66px; padding: 11px 13px; }
-.scenario .card-head { margin-bottom: 3px; align-items: center; }
-.scenario h3 { font-size: 0.98rem; }
-.scenario .card-lede { margin-bottom: 6px; font-size: 0.78rem; }
-.scenario .badge { white-space: nowrap; }
+/* Inputs: one compact, visually quiet row. */
+.scenario-row {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 9px 13px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px;
+}
+.srow-fields { display: flex; flex-wrap: wrap; gap: 8px 14px; flex: 1 1 auto; min-width: 0; }
+.srow-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.srow-field-transactionId { flex: 1 1 150px; }
+.srow-field-creditLimit, .srow-field-outstandingBalance, .srow-field-shipmentValue { flex: 1 1 118px; }
+.srow-label { font-size: 0.68rem; font-weight: 650; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.04em; }
+.scenario-row .input { font-size: 0.85rem; padding: 5px 9px; }
+.srow-foot { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.srow-reset { padding: 6px 11px; font-size: 0.8rem; }
+.scenario-row .badge { white-space: nowrap; }
+.scenario-row .form-message { flex: 1 1 100%; margin: 2px 0 0; }
+.scenario-row .field-error { flex-basis: 100%; }
 
 /* ---------- Forms ---------- */
 .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 650; }
@@ -365,77 +374,82 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .segment-rejected input:checked + .segment-face .icon { color: var(--red); }
 .segment-pending input:checked + .segment-face .icon { color: var(--amber); }
 
-/* ---------- Verdict ---------- */
-.verdict-strip {
-  display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 1px;
-  background: var(--border); border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; margin: 8px 0 8px;
+/* ---------- Verdict (redesigned): one focal point ---------- */
+.verdict { padding: 16px 18px 18px; }
+.verdict-body { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+/* Outdated / invalid result: the last verdict is dimmed until a valid analysis runs, and the
+   hero drops its danger colour so the amber "outdated" warning is the only coloured box. */
+.verdict-body.is-stale { opacity: 0.55; filter: grayscale(0.3); }
+.verdict-body.is-stale .hero.is-risk { background: var(--surface-2); border-color: var(--border); }
+.verdict-body.is-stale .hero.is-risk .hero-amount { color: var(--ink-soft); }
+.verdict-body.is-stale .hero.is-risk .hero-sub { color: var(--ink-faint); }
+.verdict-body.is-stale .dcard.is-risk .dcard-decision,
+.verdict-body.is-stale .dcard.is-risk .dcard-decision .decision .icon { color: var(--navy); }
+
+/* Hero: the money at risk, by far the largest text on the page. The danger accent and the one
+   bordered coloured box on the screen both live here. */
+.hero { text-align: center; padding: 6px 8px 2px; }
+.hero-amount { font-weight: 800; letter-spacing: -0.02em; line-height: 1; color: var(--navy); }
+.hero-sub { margin-top: 8px; font-size: 0.95rem; color: var(--ink-soft); }
+.hero.is-risk { background: var(--red-050); border: 1px solid #EEC4C1; border-radius: var(--r); padding: 16px 12px 14px; }
+.hero.is-risk .hero-amount { color: var(--red); font-size: clamp(3rem, 6.2vw, 4.75rem); }
+.hero.is-risk .hero-sub { color: #9B332E; font-weight: 600; }
+.hero-amount.is-text { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-size: 1.9rem; font-weight: 750; }
+.hero-amount.is-text .icon { color: var(--ink-faint); }
+.verdict-body.is-match .hero-amount.is-text .icon { color: var(--green); }
+
+/* The two decisions, large and equal, with a clear equal / not-equal mark between them. */
+.decision-cards { display: flex; align-items: stretch; gap: 10px; }
+.dcard {
+  flex: 1 1 0; min-width: 0; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 7px; justify-content: center;
 }
-.verdict-cell { background: var(--surface); padding: 9px 11px; display: flex; flex-direction: column; gap: 3px; }
-.verdict-decision { font-size: 1.08rem; font-weight: 700; color: var(--navy); }
-.verdict-decision .decision .icon { color: var(--teal); }
-.verdict-sub { font-size: 0.74rem; color: var(--ink-faint); }
-.verdict-status { background: var(--surface-2); }
-.verdict-status-text { display: flex; align-items: center; gap: 7px; font-size: 0.98rem; font-weight: 700; }
-.verdict-strip.is-match .verdict-status { background: var(--green-050); }
-.verdict-strip.is-match .verdict-status-text { color: #216844; }
-.verdict-strip.is-match .verdict-status-text .icon { color: var(--green); }
-.verdict-strip.is-discrepancy .verdict-status { background: var(--red-050); }
-.verdict-strip.is-discrepancy .verdict-status-text { color: #9B332E; }
-.verdict-strip.is-discrepancy .verdict-status-text .icon { color: var(--red); }
+.dcard-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); font-weight: 650; }
+.dcard-decision { font-size: 1.45rem; font-weight: 750; color: var(--navy); }
+.dcard-decision .decision { gap: 9px; }
+.dcard-decision .decision .icon { color: var(--navy-500); }
+/* Danger accent, only on the SHIP (new system) card in the money-at-risk state. */
+.dcard.is-risk .dcard-decision { color: var(--red); }
+.dcard.is-risk .dcard-decision .decision .icon { color: var(--red); }
+.dcard-mark { flex: 0 0 auto; align-self: center; display: grid; place-items: center; color: var(--ink-faint); }
+.dcard-eq { font-size: 1.7rem; font-weight: 700; color: var(--ink-faint); line-height: 1; }
+
+/* One visual equation, built from the recorded traces. Neutral (not a coloured box). */
+.equation {
+  display: flex; flex-direction: column; gap: 9px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 15px;
+}
+.eq-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px 11px; }
+.eq-side { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); font-weight: 650; min-width: 32px; }
+.eq-term { display: inline-flex; flex-direction: column; }
+.eq-num { font-family: var(--mono); font-weight: 700; font-size: 1.02rem; color: var(--navy); }
+.eq-cap { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-faint); }
+.eq-op { font-weight: 700; color: var(--ink-faint); font-size: 1.02rem; }
+.eq-rel { font-size: 0.8rem; color: var(--ink-soft); margin-left: auto; align-self: center; }
+.eq-missing { display: inline-flex; flex-direction: column; border: 1px dashed var(--border-strong); border-radius: var(--r-sm); padding: 1px 8px; }
+.eq-missing .eq-num { color: var(--ink-faint); text-decoration: line-through; }
+.eq-missing .eq-cap { color: var(--ink-faint); }
+
+/* One plain sentence of cause, neutral. */
+.cause { font-size: 0.95rem; line-height: 1.55; color: var(--ink); font-weight: 550; max-width: 74ch; }
+.verdict-note { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--ink-faint); }
+.verdict-note .icon { color: var(--ink-faint); }
+
+/* Two actions: See evidence (primary) and Download report. */
+.verdict-actions-wrap { margin-top: 15px; }
+.verdict-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.verdict-actions .btn { padding: 9px 16px; font-size: 0.9rem; }
+.download-disabled-hint { margin-top: 6px; }
+.download-disabled-hint .icon { color: var(--amber); }
+
+/* Details disclosure holds everything else; its body stacks the dynamic region, review, metrics. */
+.analysis-details { margin-top: 2px; }
+.analysis-details-hint { color: var(--ink-faint); font-weight: 400; font-size: 0.78rem; margin-left: 6px; }
+.analysis-details > .disclosure-body { display: flex; flex-direction: column; gap: 12px; }
+.analysis-details > .disclosure-body > *:first-child { margin-top: 0; }
+.details-dynamic { display: flex; flex-direction: column; gap: 10px; }
+.details-meta { margin-bottom: 2px; }
 .verdict-lede { font-size: 0.9rem; color: var(--ink); line-height: 1.5; }
-/* Root-cause headline: the first, plainest explanation of a discrepancy, derived from the
-   recorded trace differences. Sits at the top of the verdict. */
-.root-cause { display: flex; align-items: flex-start; gap: 8px; font-size: 0.95rem; font-weight: 600; line-height: 1.5; color: #8A4B10; background: var(--amber-050); border: 1px solid #ECD8AE; border-left: 4px solid var(--amber); border-radius: var(--r-sm); padding: 10px 12px; }
-.root-cause .icon { color: var(--amber); margin-top: 2px; flex: none; }
-
-/* ---------- Amount at risk ---------- */
-.risk-tile {
-  margin: 0 0 8px; padding: 10px 13px;
-  border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--r-sm);
-  display: flex; flex-direction: column; gap: 3px;
-}
-.risk-headline { display: flex; align-items: center; gap: 9px; font-size: 1.15rem; font-weight: 750; letter-spacing: -0.01em; line-height: 1.1; }
-.risk-icon { display: inline-flex; line-height: 1; }
-.risk-detail { font-size: 0.82rem; line-height: 1.45; }
-
-.risk-tile.is-risk { background: var(--amber-050); border-color: #ECD8AE; border-left-color: var(--amber); }
-.risk-tile.is-risk .risk-headline { color: #8A4B10; }
-.risk-tile.is-risk .risk-headline .icon { color: var(--amber); }
-.risk-tile.is-risk .risk-detail { color: #7E5610; }
-
-.risk-tile.is-safe { background: var(--green-050); border-color: #BBE0CB; border-left-color: var(--green); }
-.risk-tile.is-safe .risk-headline { color: #216844; }
-.risk-tile.is-safe .risk-headline .icon { color: var(--green); }
-.risk-tile.is-safe .risk-detail { color: #2F6B4B; }
-
-/* Decisions differ but no shipment is wrongly released (e.g. legacy SHIP vs modern HOLD, or
-   custom actions): an amber, attention-worthy state without the money-at-risk pulse. */
-.risk-tile.is-diff { background: var(--amber-050); border-color: #ECD8AE; border-left-color: var(--amber); }
-.risk-tile.is-diff .risk-headline { color: #8A4B10; }
-.risk-tile.is-diff .risk-headline .icon { color: var(--amber); }
-.risk-tile.is-diff .risk-detail { color: #7E5610; }
-
-/* The single "warning light": the money-at-risk alert is the focal point — a slightly
-   stronger container and a thicker amber accent that glows with one slow, gentle pulse.
-   Only the accent animates (via ::after), never the whole card; strictly one animated
-   element on the Analysis screen. See the reduced-motion block for the static fallback. */
-.risk-tile.is-risk.is-focus {
-  position: relative;
-  background: #FAEAD2;
-  border-color: #E3C88E;
-  border-left-width: 5px;
-  box-shadow: var(--shadow-sm);
-}
-.risk-tile.is-risk.is-focus::after {
-  content: ""; position: absolute; top: -1px; bottom: -1px; left: -1px; width: 5px;
-  background: var(--amber); border-radius: var(--r) 0 0 var(--r);
-  animation: risk-accent-pulse 2s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes risk-accent-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(183, 121, 31, 0); }
-  50% { box-shadow: 0 0 10px 1px rgba(183, 121, 31, 0.5); }
-}
 
 /* ---------- Share result ---------- */
 .share-row {
@@ -736,15 +750,12 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
-  .analysis-grid { grid-template-columns: 1fr; }
-  .scenario { position: static; }
   .table-intro { grid-template-columns: 1fr; }
   .raw-traces { grid-template-columns: 1fr; }
   /* the content column narrows once the main grids go single-column: reflow the tile rows */
   .metrics { grid-template-columns: repeat(2, 1fr); }
   .kpi-row { grid-template-columns: repeat(3, 1fr); }
   .kpi-row.is-four { grid-template-columns: repeat(2, 1fr); }
-  .verdict-strip { grid-template-columns: 1fr; }
   .evidence-context { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(2, 1fr); }
 }
@@ -771,8 +782,8 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
   .kpi-row.is-four { grid-template-columns: repeat(2, 1fr); }
   .stats { grid-template-columns: 1fr; }
   .form-actions .btn { width: 100%; }
-  /* Verdict near the top on phones: reorder it above the input form within the grid. */
-  .analysis-results { order: -1; }
+  /* The two decision cards stack on phones so neither is crushed. */
+  .decision-cards { flex-direction: column; }
   /* Compact navigation so five links fit without crowding at ~375px. */
   .nav-link { padding: 7px 10px; font-size: 0.85rem; gap: 7px; }
   /* The evidence table scrolls inside its container rather than crushing three columns. */
@@ -785,9 +796,4 @@ tr.is-flagged.is-supporting > .item { box-shadow: inset 3px 0 0 var(--teal); }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
-  /* No pulse for users who prefer reduced motion: keep the emphasized state, static. */
-  .risk-tile.is-risk.is-focus::after {
-    animation: none;
-    box-shadow: 0 0 7px 0 rgba(183, 121, 31, 0.4);
-  }
 }
