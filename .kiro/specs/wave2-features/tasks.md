@@ -1,7 +1,7 @@
 # Tasks — Wave 2 features
 
-- [ ] 0. Spec committed (requirements, design, tasks).
-- [ ] A. Table health check: pure `src/table-health.mjs` + tests; "Table health" card in the
+- [x] 0. Spec committed (requirements, design, tasks).
+- [x] A. Table health check: pure `src/table-health.mjs` + tests; "Table health" card in the
       Decision Table view with the LOGICAL-check caveat; re-run on Apply/Reset; condition cap. (A1–A9)
 - [ ] B. Verify report: pure `src/verify-report.mjs` + tests (round-trip audit & batch; tampered
       decision, amount, total, table text); verify panel in the UI; untrusted-file handling. (B1–B7)

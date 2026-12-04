@@ -485,6 +485,14 @@ button.metric[aria-expanded="true"] .metric-hint .icon { color: var(--ink-faint)
 .how-to h3 .icon { color: var(--teal); }
 .how-to-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 0.83rem; color: var(--ink-soft); }
 .how-to-list strong { color: var(--navy); font-family: var(--mono); }
+.table-health .health-item { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--border); }
+.table-health .health-item:first-of-type { border-top: 0; }
+.health-item.is-ok { flex-direction: row; align-items: center; gap: 8px; color: #216844; font-size: 0.85rem; }
+.health-item.is-ok .icon { color: var(--green); flex: none; }
+.health-head { display: flex; align-items: center; gap: 8px; font-weight: 650; color: #8A4B10; font-size: 0.85rem; }
+.health-head .icon { color: var(--amber); flex: none; }
+.health-list { margin: 2px 0 0; padding-left: 26px; display: flex; flex-direction: column; gap: 4px; font-size: 0.84rem; color: var(--ink-soft); line-height: 1.45; }
+.health-list code { font-family: var(--mono); color: var(--navy); }
 
 .run-card h3 { margin-bottom: 2px; }
 .run-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
